@@ -240,6 +240,7 @@ void onFrontendEvent(enum obs_frontend_event event, void *)
 	switch (event) {
 	case OBS_FRONTEND_EVENT_FINISHED_LOADING:
 		pm::showSplitDocksOnce(static_cast<QMainWindow *>(obs_frontend_get_main_window()));
+		pm::restoreDockSizes(static_cast<QMainWindow *>(obs_frontend_get_main_window()));
 		break;
 	case OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN:
 		// The first event of OBS closing, just before it clears the scene
@@ -315,6 +316,19 @@ bool obs_module_load(void)
 	pm::viz::registerMilkdropSource();
 
 	auto *mainWindow = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+	// Record the dock sizes as the window starts to close, before OBS tears
+	// down the scene data that fills them.
+	struct CloseWatcher : QObject {
+		using QObject::QObject;
+		bool eventFilter(QObject *watched, QEvent *event) override
+		{
+			if (event->type() == QEvent::Close) {
+				pm::saveDockSizes(static_cast<QMainWindow *>(watched));
+			}
+			return false;
+		}
+	};
+	mainWindow->installEventFilter(new CloseWatcher(mainWindow));
 	controller = new pm::MappingController(mainWindow);
 
 	auto *dock = new pm::ControlDock(controller, mainWindow, mainWindow);

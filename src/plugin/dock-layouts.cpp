@@ -19,6 +19,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QSaveFile>
+#include <QTimer>
 
 #include <algorithm>
 #include <utility>
@@ -252,6 +253,73 @@ bool showSplitDocks(QMainWindow *window)
 		dock->show();
 	}
 	return true;
+}
+
+namespace {
+
+const char *const kSizedDocks[] = {"vj-mixer", "vj-library", "vj-master", "projection-mapping", "pm-tempo",
+				   "pm-milkdrop-presets"};
+
+QString sizesPath()
+{
+	return moduleConfigPath("dock-sizes.json");
+}
+
+void applyDockSizes(QMainWindow *window)
+{
+	QFile file(sizesPath());
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+	QList<QDockWidget *> docks;
+	QList<int> widths, heights;
+	for (const char *name : kSizedDocks) {
+		QDockWidget *dock = dockNamed(window, name);
+		const QJsonObject o = root.value(name).toObject();
+		if (!dock || dock->isFloating() || !dock->isVisible() || !o.contains("w") || !o.contains("h")) {
+			continue;
+		}
+		docks.append(dock);
+		widths.append(o.value("w").toInt());
+		heights.append(o.value("h").toInt());
+	}
+	if (docks.isEmpty()) {
+		return;
+	}
+	window->resizeDocks(docks, widths, Qt::Horizontal);
+	window->resizeDocks(docks, heights, Qt::Vertical);
+}
+
+} // namespace
+
+void saveDockSizes(QMainWindow *window)
+{
+	QJsonObject root;
+	for (const char *name : kSizedDocks) {
+		QDockWidget *dock = dockNamed(window, name);
+		if (dock && !dock->isFloating() && dock->isVisible()) {
+			root.insert(name, QJsonObject{{"w", dock->width()}, {"h", dock->height()}});
+		}
+	}
+	const QString path = sizesPath();
+	if (path.isEmpty() || root.isEmpty()) {
+		return;
+	}
+	QDir().mkpath(QFileInfo(path).absolutePath());
+	QSaveFile file(path);
+	if (file.open(QIODevice::WriteOnly)) {
+		file.write(QJsonDocument(root).toJson());
+		file.commit();
+	}
+}
+
+void restoreDockSizes(QMainWindow *window)
+{
+	// Once the queued work of loading has run, and again after the mixer's
+	// lanes and library have been built.
+	QTimer::singleShot(0, window, [window] { applyDockSizes(window); });
+	QTimer::singleShot(1500, window, [window] { applyDockSizes(window); });
 }
 
 void showSplitDocksOnce(QMainWindow *window)
