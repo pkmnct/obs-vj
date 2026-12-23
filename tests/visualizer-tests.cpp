@@ -27,45 +27,20 @@ static bool near(float a, float b)
 	return std::fabs(a - b) < 1e-6f;
 }
 
-static void testRingMonoAndStereo()
+static void testRingReads()
 {
 	AudioRing ring(8);
-	const float mono[3] = {0.1f, 0.2f, 0.3f};
-	const float *planes[1] = {mono};
-	ring.writePlanar(planes, 1, 3);
-	CHECK(ring.written() == 3);
-
+	const float frames[4] = {1.0f, -1.0f, 2.0f, -2.0f};
+	ring.writeStereo(frames, 2);
+	CHECK(ring.written() == 2);
 	uint64_t cursor = 0;
 	float out[16] = {};
-	CHECK(ring.readSince(cursor, out, 8) == 3);
-	CHECK(cursor == 3);
-	CHECK(near(out[0], 0.1f) && near(out[1], 0.1f));
-	CHECK(near(out[4], 0.3f) && near(out[5], 0.3f));
-
-	// Nothing new: nothing read.
-	CHECK(ring.readSince(cursor, out, 8) == 0);
-
-	const float left[2] = {1.0f, 2.0f};
-	const float right[2] = {-1.0f, -2.0f};
-	const float *stereo[2] = {left, right};
-	ring.writePlanar(stereo, 2, 2);
 	CHECK(ring.readSince(cursor, out, 8) == 2);
+	CHECK(cursor == 2);
 	CHECK(near(out[0], 1.0f) && near(out[1], -1.0f));
 	CHECK(near(out[2], 2.0f) && near(out[3], -2.0f));
-}
-
-static void testRingSurroundAndMissingPlanes()
-{
-	AudioRing ring(8);
-	const float a[1] = {1.0f};
-	const float *planes[4] = {a, a, a, nullptr}; // 4 channels, one missing
-	ring.writePlanar(planes, 4, 1);
-	uint64_t cursor = 0;
-	float out[2] = {};
-	CHECK(ring.readSince(cursor, out, 1) == 1);
-	// left = (1 + 1) * 2/4, right = (1 + 0) * 2/4
-	CHECK(near(out[0], 1.0f));
-	CHECK(near(out[1], 0.5f));
+	// Nothing new: nothing read.
+	CHECK(ring.readSince(cursor, out, 8) == 0);
 }
 
 static void testRingWrapAndSkipAhead()
@@ -268,8 +243,7 @@ static void testKnownProjectMBug()
 
 int main()
 {
-	testRingMonoAndStereo();
-	testRingSurroundAndMissingPlanes();
+	testRingReads();
 	testRingWrapAndSkipAhead();
 	testPickerSequential();
 	testPickerShuffle();

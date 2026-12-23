@@ -2,7 +2,7 @@
 
 // The projectM engine: projectM on a thread of its own, with its own OpenGL
 // context, rendering presets into a framebuffer at the source's size and
-// frame rate, fed from an audio ring, and handing finished frames out as
+// frame rate, fed from an audio stream, and handing finished frames out as
 // pixels (read back through pixel buffer objects, without stalling).
 //
 // It runs in the MilkDrop helper process on Windows (milkdrop-helper.cpp)
@@ -90,7 +90,7 @@ public:
 	// left behind (as abandon() does) rather than waited on.
 	~ProjectMEngine();
 
-	void setAudio(std::shared_ptr<const AudioRing> audio);
+	void setAudio(std::shared_ptr<const AudioStream> audio);
 	// Loads a preset (soft cut when `smooth`). Last request wins.
 	void loadPreset(const std::string &path, bool smooth);
 	// Renders only while active, one frame per request (OBS's video_tick):

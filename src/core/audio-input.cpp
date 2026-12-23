@@ -12,6 +12,7 @@ namespace {
 
 constexpr const char *kMixPrefix = "mix:";
 constexpr const char *kLinePrefix = "line:";
+constexpr const char *kVisualizerSourcePrefix = "source:";
 
 bool startsWith(const std::string &text, const char *prefix)
 {
@@ -356,6 +357,33 @@ std::string mixKey(int track)
 std::string lineInKey(const std::string &deviceId)
 {
 	return std::string(kLinePrefix) + (deviceId.empty() ? std::string("default") : deviceId);
+}
+
+std::optional<std::string> feedKeyFromVisualizer(const std::string &saved)
+{
+	if (saved.empty()) {
+		return std::nullopt;
+	}
+	if (startsWith(saved, kVisualizerSourcePrefix)) {
+		const std::string uuid = saved.substr(std::strlen(kVisualizerSourcePrefix));
+		return uuid.empty() ? std::nullopt : std::optional<std::string>(uuid);
+	}
+	const FeedKey parsed = parseFeedKey(saved);
+	return parsed.kind == KeyKind::Mix ? mixKey(parsed.mixIndex + 1) : saved;
+}
+
+std::string visualizerKeyFromFeed(const std::string &feedKey)
+{
+	const FeedKey parsed = parseFeedKey(feedKey);
+	switch (parsed.kind) {
+	case KeyKind::Mix:
+		return std::string(kMixPrefix) + std::to_string(parsed.mixIndex + 1);
+	case KeyKind::Source:
+		return std::string(kVisualizerSourcePrefix) + parsed.id;
+	case KeyKind::LineIn:
+		break;
+	}
+	return lineInKey(parsed.id);
 }
 
 std::string coreAudioChannelSetting(const std::string &deviceUid, int outChannel)

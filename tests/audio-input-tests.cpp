@@ -318,6 +318,33 @@ static void testKeys()
 	CHECK(coreAudioChannelSetting(longUid, 1) == "output-" + std::string(64, 'x') + "-1");
 }
 
+// MilkDrop's list once left out input devices, and "" means None there but
+// the master mix to a feed: every choice must survive being saved, and what
+// earlier versions saved must still mean the same input.
+static void testVisualizerKeys()
+{
+	const std::string uuid = "4c5e0f5c-1d0b-4a0e-9f43-1a2b3c4d5e6f";
+	// Saved by 0.1.0-beta.1.
+	CHECK(!feedKeyFromVisualizer("").has_value());
+	CHECK(feedKeyFromVisualizer("mix:1") == std::string());
+	CHECK(feedKeyFromVisualizer("mix:4") == std::string("mix:4"));
+	CHECK(feedKeyFromVisualizer("source:" + uuid) == uuid);
+	CHECK(!feedKeyFromVisualizer("source:").has_value());
+
+	// Everything a picker offers is saved as something else than None, in
+	// the form the earlier versions used, and comes back as the same feed.
+	CHECK(visualizerKeyFromFeed("") == "mix:1");
+	CHECK(visualizerKeyFromFeed("mix:1") == "mix:1");
+	CHECK(visualizerKeyFromFeed(uuid) == "source:" + uuid);
+	for (const std::string &key : {std::string(), mixKey(2), mixKey(6), uuid, lineInKey("default"),
+				       lineInKey("{0.0.1.00000000}.{abc}"), lineInKey("AppleUSBAudioEngine:X:Y")}) {
+		const std::string saved = visualizerKeyFromFeed(key);
+		CHECK(!saved.empty());
+		CHECK(feedKeyFromVisualizer(saved) == key);
+	}
+	CHECK(parseFeedKey(*feedKeyFromVisualizer("line:{0.0.1.00000000}.{abc}")).kind == KeyKind::LineIn);
+}
+
 int main()
 {
 	testPairs();
@@ -328,6 +355,7 @@ int main()
 	testReadWindow();
 	testMeter();
 	testKeys();
+	testVisualizerKeys();
 	if (failures) {
 		std::printf("%d check(s) failed\n", failures);
 		return 1;

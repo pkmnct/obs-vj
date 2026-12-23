@@ -53,43 +53,14 @@ capture callback, before any consumer sees the audio:
   - Positive: holds spectrum frames and raw audio back, and delays block times.
   - Negative: moves only block times, so the beat clock leads.
 
-## Switching MilkDrop's `audio-bus` to the feed
+## MilkDrop
 
-The `milkdrop-source` branch has its own bus, `src/plugin/visualizer/audio-bus.*` (`AudioTap`, `AudioBus`). To move
-it onto the feed:
+The MilkDrop source reads the feed like the rest (`projectm-renderer.cpp`). On Windows the renderer sends the audio on
+to the helper process with each frame request; elsewhere the engine reads the feed itself, through `AudioStream`. Two
+things are its own:
 
-1. **Keys.** In `milkdrop-source.cpp`, fill the *Audio* list with `pm::audio::Feed::allChoices()`. Add header items
-   with `obs_property_list_item_disable`, as `beat-modulate-filter.cpp` does. That adds line-in for free. Map saved
-   values when settings load:
-   - `"source:<uuid>"` → `"<uuid>"`
-   - `"mix:<n>"` stays as it is (`Feed::acquire` treats `"mix:1"` as `""`)
-
-   Change the default from `AudioBus::mixKey(1)` to `""` (or keep `"mix:1"`).
-2. **Acquire.** Replace `AudioBus::acquire(key)` with `pm::audio::Feed::acquire(key)`, and
-   `std::shared_ptr<AudioTap>` with `std::shared_ptr<pm::audio::Feed>` in `milkdrop-source.cpp` and
-   `projectm-renderer.cpp` (`setAudio`, the render thread's copy).
-3. **Reads.** In `projectm-renderer.cpp`:
-   - `tap->ring().written()` → `feed->stereoWritten()`
-   - `tap->ring().readSince(audioCursor, pcm.data(), maxPcm)` → `feed->readStereo(audioCursor, pcm.data(), maxPcm)`
-
-   They behave the same: interleaved L R, only the newest `maxFrames` when behind, and a new reader starts at the
-   latest audio. Also:
-   - `tap->sampleRate()` → `feed->sampleRate()`
-   - `live()` → `hasAudio()`
-   - `displayName()` → `displayName()`. The feed's returns "Master mix" / "Line in: ..." rather than "Output mix
-     (track 1)", and is empty while a source is missing, as before.
-4. **Attaching.** Drop the `tap->ensureAttached()` polling (`milkdrop-source.cpp`, about line 215). The feed's worker
-   re-attaches a missing source every 500 ms.
-5. **Mute.** `AudioTap` skips audio while its source is muted. The feed ignores mute, as the tempo input and audio
-   modulation always have, so a muted line-in or booth source still drives visuals. To keep the old behaviour, check
-   `obs_source_muted` in MilkDrop. Don't add it to the feed: the beat clock must not stop when someone mutes a
-   monitor source.
-6. **Delete** `audio-bus.hpp/.cpp` and their CMake entries. `AudioRing` in `core/visualizer.hpp` is then unused and
-   can go too, with its tests. `pm::audio::StereoRing` (`core/audio-input.hpp`, tested in
-   `tests/audio-input-tests.cpp`) takes its place.
-7. **Levels.** Surround folds into stereo the same way: an average of the even and of the odd channels.
-   `AudioRing` summed and scaled by 2/channels, which gives the same result for an even channel count. Mono sources
-   come out on both sides in both.
-
-After the switch, a visualizer, a Beat Modulate filter and the tempo input on the same line-in share one capture.
-They also share its gain, channels and offset.
+- **Saved keys.** It had a bus of its own first, and saved scenes keep that form: `""` is None (not the master mix,
+  which is `"mix:1"`) and a source is `"source:<uuid>"`. `feedKeyFromVisualizer` and `visualizerKeyFromFeed`
+  (`core/audio-input.hpp`) convert.
+- **Mute.** The feed ignores mute, so that muting a monitor source does not stop the beat clock. MilkDrop asks
+  `sourceMuted()` and goes quiet, as the audience hears it.

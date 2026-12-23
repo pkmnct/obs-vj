@@ -20,7 +20,7 @@ on the computer (Windows: the same list as OBS's *Audio Input Capture*; macOS: C
 
 - **Tempo**: **Tempo > Settings... > Audio > Audio source**, then choose *Line in: (your interface)*.
 - **Beat / Audio Modulate**: in the filter, **Driven by: Audio**, **Audio source: Line in: (your interface)**.
-- **MilkDrop** visualizers choose from the same list once that source is merged.
+- **MilkDrop** visualizers: in the source's properties, **Audio: Line in: (your interface)**.
 
 Choosing a device makes one capture of it, shared by everything that uses it. The capture stops when nothing uses it.
 

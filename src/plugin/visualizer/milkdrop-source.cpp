@@ -1,12 +1,16 @@
 #include "plugin/visualizer/milkdrop-source.hpp"
 
+#include "core/audio-input.hpp"
 #include "core/visualizer.hpp"
+#include "plugin/audio/audio-feed.hpp"
+#include "plugin/audio/audio-input-panel.hpp"
 #include "plugin/module-paths.hpp"
-#include "plugin/visualizer/audio-bus.hpp"
 #include "plugin/visualizer/preset-library.hpp"
 #include "plugin/visualizer/projectm-renderer.hpp"
 
 #include <QFileInfo>
+#include <QWidget>
+#include <obs-frontend-api.h>
 #include <obs-module.h>
 #include <util/platform.h>
 #include <util/threading.h>
@@ -20,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace pm::viz {
@@ -54,6 +59,8 @@ const char *kSkipScanned = "skip_scanned";
 const char *kWidth = "width";
 const char *kHeight = "height";
 const char *kLastPreset = "last_preset";
+// The value of a heading in the audio list, which can't be chosen.
+const char *kHeaderValue = "\x01";
 
 enum class Switch { Off = 0, Bars = 1, Seconds = 2 };
 
@@ -166,7 +173,8 @@ struct Milkdrop {
 
 	// State (graphics thread, apart from setup on create/update).
 	int current = -1;
-	std::shared_ptr<AudioTap> tap;
+	std::shared_ptr<pm::audio::Feed> feed; // null: None
+	bool muted = false;                    // the feed's OBS source is muted: no reaction
 	std::unique_ptr<ProjectMRenderer> renderer;
 	// A replaced renderer still waiting on the driver for its context: no
 	// new one is made until it gets one (it would only wait as well).
@@ -184,7 +192,6 @@ struct Milkdrop {
 	std::string suspect;
 	double sinceSwitch = 0.0;
 	int barsSinceSwitch = 0;
-	double sinceAttach = 0.0;
 	std::atomic<int> bars{0}; // from pm_tempo_bar
 	std::atomic<int> manual{0}; // +1 next, -1 previous (properties buttons)
 	bool cued = false;          // current was picked while hidden: load it when shown
@@ -297,7 +304,7 @@ void Milkdrop::makeRenderer()
 
 	renderer = std::make_unique<ProjectMRenderer>(config, std::move(events));
 	warnedNoContext = false;
-	renderer->setAudio(tap);
+	renderer->setAudio(muted ? nullptr : feed);
 	renderer->setActive(showing);
 	activeSinceNs = os_gettime_ns();
 	if (current >= 0) {
@@ -379,10 +386,12 @@ void Milkdrop::tick(float seconds)
 		takeRequested(); // logged and dropped
 		return;
 	}
-	sinceAttach += seconds;
-	if (tap && sinceAttach >= 1.0) {
-		sinceAttach = 0.0;
-		tap->ensureAttached();
+	// Muted: silent to visualizers too, as to the audience.
+	if (const bool now = feed && feed->sourceMuted(); now != muted) {
+		muted = now;
+		if (renderer) {
+			renderer->setAudio(muted ? nullptr : feed);
+		}
 	}
 	// Hidden: no rendering, and no preset changes (each one is a load and a
 	// journal write); it carries on where it was when shown again.
@@ -582,7 +591,7 @@ void getDefaults(obs_data_t *settings)
 		obs_data_set_default_int(settings, kHeight, 720);
 	}
 	obs_data_set_default_string(settings, kFolder, PresetLibrary::openDropPresetDir().c_str());
-	obs_data_set_default_string(settings, kAudio, AudioBus::mixKey(1).c_str());
+	obs_data_set_default_string(settings, kAudio, pm::audio::visualizerKeyFromFeed("").c_str());
 	obs_data_set_default_int(settings, kSwitch, (int)Switch::Bars);
 	obs_data_set_default_int(settings, kSwitchBars, 8);
 	obs_data_set_default_int(settings, kSwitchSeconds, 20);
@@ -632,6 +641,21 @@ void update(void *data, obs_data_t *settings)
 		     thumbs, scannedFolder->names.size(), scannedFolder->root.c_str(), fromOpenDrop);
 	}
 
+	// Starting and stopping a feed (a capture device, maybe) takes a moment:
+	// not under the lock either. `feed` ends up holding the old one.
+	const std::string audioKey = obs_data_get_string(settings, kAudio);
+	std::shared_ptr<pm::audio::Feed> feed;
+	bool audioChanged;
+	{
+		std::lock_guard lock(m->mutex);
+		audioChanged = audioKey != m->audioKey;
+	}
+	if (audioChanged) {
+		if (const auto key = pm::audio::feedKeyFromVisualizer(audioKey)) {
+			feed = pm::audio::Feed::acquire(*key);
+		}
+	}
+
 	std::lock_guard lock(m->mutex);
 	m->switchMode = (Switch)std::clamp<long long>(obs_data_get_int(settings, kSwitch), 0, 2);
 	m->switchBars = (int)std::clamp<long long>(obs_data_get_int(settings, kSwitchBars), 1, 256);
@@ -665,12 +689,12 @@ void update(void *data, obs_data_t *settings)
 		rebuild = true;
 	}
 
-	const std::string audioKey = obs_data_get_string(settings, kAudio);
-	if (audioKey != m->audioKey) {
+	if (audioChanged) {
 		m->audioKey = audioKey;
-		m->tap = AudioBus::acquire(audioKey);
+		m->feed.swap(feed);
+		m->muted = m->feed && m->feed->sourceMuted();
 		if (m->renderer) {
-			m->renderer->setAudio(m->tap);
+			m->renderer->setAudio(m->muted ? nullptr : m->feed);
 		}
 	}
 	if (rebuild && m->renderer) {
@@ -750,6 +774,12 @@ void destroy(void *data)
 		std::lock_guard lock(m->mutex);
 		renderer = std::move(m->renderer);
 		waiting = std::move(m->waiting);
+		// The renderer holds the feed too, so the last reference goes with
+		// it below: closing a capture device takes a moment as well.
+		if (renderer) {
+			renderer->setAudio(m->feed);
+		}
+		m->feed.reset();
 	}
 	// Stopped on the reaper's thread: OBS may destroy a source on its
 	// graphics thread. One still waiting on the driver is let go at once.
@@ -908,6 +938,19 @@ bool onRenderPreviews(obs_properties_t *, obs_property_t *, void *data)
 	return false;
 }
 
+// The chosen input's meter, gain, channels and visual offset, in a dialog.
+bool onInputSetup(obs_properties_t *, obs_property_t *, void *data)
+{
+	auto *m = static_cast<Milkdrop *>(data);
+	obs_data_t *settings = obs_source_get_settings(m->source);
+	const std::string saved = obs_data_get_string(settings, kAudio);
+	obs_data_release(settings);
+	if (const auto key = pm::audio::feedKeyFromVisualizer(saved)) {
+		pm::audio::openInputDialog(static_cast<QWidget *>(obs_frontend_get_main_window()), *key);
+	}
+	return false;
+}
+
 obs_properties_t *getProperties(void *data)
 {
 	auto *m = static_cast<Milkdrop *>(data);
@@ -919,22 +962,54 @@ obs_properties_t *getProperties(void *data)
 	obs_property_t *audio = obs_properties_add_list(props, kAudio, "Audio", OBS_COMBO_TYPE_LIST,
 							OBS_COMBO_FORMAT_STRING);
 	obs_property_list_add_string(audio, "None", "");
-	for (int track = 1; track <= MAX_AUDIO_MIXES; ++track) {
-		const std::string label = "Output mix (track " + std::to_string(track) + ")";
-		obs_property_list_add_string(audio, label.c_str(), AudioBus::mixKey(track).c_str());
+	std::string chosen;
+	if (m) {
+		obs_data_t *settings = obs_source_get_settings(m->source);
+		chosen = obs_data_get_string(settings, kAudio);
+		obs_data_release(settings);
 	}
-	obs_enum_sources(
-		[](void *param, obs_source_t *source) {
-			if (obs_source_get_output_flags(source) & OBS_SOURCE_AUDIO) {
-				obs_property_list_add_string(static_cast<obs_property_t *>(param),
-							     obs_source_get_name(source),
-							     AudioBus::sourceKey(obs_source_get_uuid(source)).c_str());
+	bool found = chosen.empty();
+	const auto add = [&](const std::string &label, const std::string &feedKey) {
+		const std::string key = pm::audio::visualizerKeyFromFeed(feedKey);
+		obs_property_list_add_string(audio, label.c_str(), key.c_str());
+		found = found || key == chosen;
+	};
+	// The same inputs as Beat / Audio Modulate and the tempo settings,
+	// devices included, and the other output tracks after the master mix.
+	bool first = true;
+	for (const pm::audio::Feed::Choice &choice : pm::audio::Feed::allChoices()) {
+		if (choice.header) {
+			const size_t i = obs_property_list_add_string(audio, choice.label.c_str(), kHeaderValue);
+			obs_property_list_item_disable(audio, i, true);
+			continue;
+		}
+		add(choice.label, choice.key);
+		if (std::exchange(first, false)) {
+			for (int track = 2; track <= pm::audio::kMaxMixTracks; ++track) {
+				add("Output mix (track " + std::to_string(track) + ")", pm::audio::mixKey(track));
 			}
-			return true;
-		},
-		audio);
+		}
+	}
+	if (!found) {
+		const auto key = pm::audio::feedKeyFromVisualizer(chosen);
+		const bool lineIn = key && pm::audio::parseFeedKey(*key).kind == pm::audio::KeyKind::LineIn;
+		obs_property_list_add_string(audio, lineIn ? "(audio device not connected)" : "(missing source)",
+					     chosen.c_str());
+	}
 	obs_property_set_long_description(audio, "What the visualizer reacts to: everything OBS outputs on a "
-						 "track, or one audio source.");
+						 "track, one audio source, or an input device (a line-in, which "
+						 "drives visuals only and is never streamed).");
+	if (m) {
+		obs_properties_add_button2(props, "audio_input_setup", "Input level, gain, channels and offset...",
+					   onInputSetup, data);
+		std::shared_ptr<pm::audio::Feed> feed;
+		{
+			std::lock_guard lock(m->mutex);
+			feed = m->feed;
+		}
+		const std::string status = feed ? feed->statusText() : "Not listening to anything";
+		obs_properties_add_text(props, "audio_status", status.c_str(), OBS_TEXT_INFO);
+	}
 
 	obs_property_t *mode = obs_properties_add_list(props, kSwitch, "Change preset", OBS_COMBO_TYPE_LIST,
 						       OBS_COMBO_FORMAT_INT);

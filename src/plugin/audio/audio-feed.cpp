@@ -709,6 +709,21 @@ bool Feed::hasAudio() const
 	return last && os_gettime_ns() - last < kSecondNs;
 }
 
+bool Feed::sourceMuted() const
+{
+	if (parsed_.kind != KeyKind::Source) {
+		return false;
+	}
+	obs_source_t *source = nullptr;
+	{
+		std::lock_guard lock(sourceMutex_);
+		source = weak_ ? obs_weak_source_get_source(weak_) : nullptr;
+	}
+	const bool muted = source && obs_source_muted(source);
+	obs_source_release(source);
+	return muted;
+}
+
 std::string Feed::displayName() const
 {
 	switch (parsed_.kind) {

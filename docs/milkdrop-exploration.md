@@ -125,19 +125,12 @@ projectM 4.1.8 always draws its final image into framebuffer 0. `cmake/patch-pro
 
 ## 3. Audio routing
 
-`src/plugin/visualizer/audio-bus.*`: one **tap** per audio feed, shared by every visualizer that listens to it. Ten sources on the same feed add one OBS callback.
+Visualizers read the plugin's shared audio feed (`src/plugin/audio/audio-feed.*`), like beat detection and audio modulation: each input is captured once, however many use it. See [audio-bus.md](audio-bus.md). (The prototype had a bus of its own, without input devices.)
 
-| Key | Feed | OBS API |
-|---|---|---|
-| `source:<uuid>` | one OBS source's audio, after its filters and volume, before the mix | `obs_source_add_audio_capture_callback` |
-| `mix:<1..6>` | the output mix of an audio track: what is streamed and recorded | `obs_add_raw_audio_callback` |
-
-- **Choosing a source:** by UUID, so renaming keeps it. A source that is deleted, or not loaded yet, is picked up again (the source polls `ensureAttached` once a second).
-- **Delivery:** audio goes from OBS's audio thread into a `core::AudioRing`: stereo float, one second, mutex-guarded, mixed down from mono, stereo or surround. Each visualizer reads only the newest audio since its last frame, at its own pace (`readSince`), and passes it to `projectm_pcm_add_float`.
+- **Choosing an input:** the master mix, another output track, an OBS source (by UUID, so renaming keeps it; one that is not loaded yet is picked up when it appears) or an input device (a line-in).
+- **Delivery:** each visualizer reads only the newest audio since its last frame, at its own pace, and passes it to `projectm_pcm_add_float`. On Windows it goes to the helper process with the frame request.
 - **Muting:** a muted source feeds nothing, as it feeds the audience nothing.
-- **Default:** "Output mix (track 1)", so a new source reacts to whatever the show is playing.
-
-**Generalising the tempo input.** `tempo/audio-input.*` does its own capture of one source, mixed to mono with timestamps, for `core/beat-detect`. Next step: make it a tap user. The tap would gain an optional mono, timestamped view, so that a DJ mixer input is captured once for beat detection and every visualizer. Not done in the prototype, to keep the tempo branch's tested code untouched.
+- **Default:** the master mix, so a new source reacts to whatever the show is playing.
 
 ### The beat clock
 
@@ -206,7 +199,6 @@ Files:
   - `PresetPicker` (in order or shuffled, skipping blocked presets);
   - OpenDrop VJ cache keys, formats, noise and verdicts.
 - `src/plugin/visualizer/`:
-  - `audio-bus.*`: taps.
   - `gl-context-windows.cpp`: WGL 3.3 core on a hidden window, GLEW. The render threads handle its window messages every frame and while idle, so it never blocks window broadcasts (a message-only window would avoid that, but hung context creation on this AMD driver).
   - `gl-context-macos.cpp`: CGL core profile. **Written, not built or run.**
   - `projectm-renderer.*`:
