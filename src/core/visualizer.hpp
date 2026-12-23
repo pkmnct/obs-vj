@@ -24,27 +24,31 @@ namespace pm::viz {
 
 // --- Audio ---------------------------------------------------------------------
 
-class AudioRing {
+// Where the projectM engine reads its audio: interleaved stereo with a
+// cursor per reader. In the MilkDrop helper process it is an AudioRing filled
+// from OBS's process; in OBS's own it is the shared audio feed.
+class AudioStream {
+public:
+	virtual ~AudioStream() = default;
+	// Copies the frames written since `cursor` into `out` and moves
+	// `cursor` past them. Only the newest `maxFrames` are copied if more are
+	// waiting (a reader that fell behind skips ahead), so a new reader
+	// (cursor 0) gets the latest audio. Returns the frames copied. Any
+	// thread.
+	virtual size_t readSince(uint64_t &cursor, float *out, size_t maxFrames) const = 0;
+	// Frames written since construction.
+	virtual uint64_t written() const = 0;
+};
+
+class AudioRing : public AudioStream {
 public:
 	explicit AudioRing(size_t capacityFrames = 48000);
 
-	// Writes `frames` frames from planar channels (OBS's float planar
-	// output). One channel is copied to both sides; channels past the
-	// second are mixed into left and right alternately. Missing (null)
-	// planes count as silence. Any thread.
-	void writePlanar(const float *const *planes, size_t channels, size_t frames);
 	// Writes interleaved stereo frames. Any thread.
 	void writeStereo(const float *interleaved, size_t frames);
 
-	// Copies the frames written since `cursor` into `out` as interleaved
-	// stereo and sets `cursor` to written(). Only the newest `maxFrames`
-	// are copied if more are waiting (a reader that fell behind skips
-	// ahead), so a new reader (cursor 0) gets the latest audio. Returns the
-	// frames copied. Any thread.
-	size_t readSince(uint64_t &cursor, float *out, size_t maxFrames) const;
-
-	// Frames written since construction.
-	uint64_t written() const;
+	size_t readSince(uint64_t &cursor, float *out, size_t maxFrames) const override;
+	uint64_t written() const override;
 	size_t capacity() const { return capacity_; }
 
 private:

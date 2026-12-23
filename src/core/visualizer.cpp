@@ -27,35 +27,6 @@ void AudioRing::put(size_t index, float left, float right)
 	data_[index * 2 + 1] = right;
 }
 
-void AudioRing::writePlanar(const float *const *planes, size_t channels, size_t frames)
-{
-	if (frames == 0) {
-		return;
-	}
-	std::lock_guard lock(mutex_);
-	// Only the newest `capacity_` frames can be kept.
-	size_t skip = frames > capacity_ ? frames - capacity_ : 0;
-	for (size_t i = skip; i < frames; ++i) {
-		float left = 0.0f, right = 0.0f;
-		if (channels == 1) {
-			left = right = planes[0] ? planes[0][i] : 0.0f;
-		} else {
-			for (size_t c = 0; c < channels; ++c) {
-				const float v = planes[c] ? planes[c][i] : 0.0f;
-				(c % 2 == 0 ? left : right) += v;
-			}
-			if (channels > 2) {
-				// Surround: keep the level of a stereo source.
-				const float scale = 2.0f / (float)channels;
-				left *= scale;
-				right *= scale;
-			}
-		}
-		put((size_t)((written_ + i - skip) % capacity_), left, right);
-	}
-	written_ += frames - skip;
-}
-
 void AudioRing::writeStereo(const float *interleaved, size_t frames)
 {
 	if (frames == 0) {

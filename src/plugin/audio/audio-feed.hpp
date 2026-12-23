@@ -123,6 +123,10 @@ public:
 
 	// Audio has arrived in the last second.
 	bool hasAudio() const;
+	// Whether the OBS source it listens to is muted. The feed itself
+	// ignores mute (muting a monitor source must not stop the beat clock);
+	// a consumer that should go quiet asks. False for mixes and line-ins.
+	bool sourceMuted() const;
 	// "Master mix", "Line in: Focusrite USB", a source's name; empty while
 	// a source is missing.
 	std::string displayName() const;

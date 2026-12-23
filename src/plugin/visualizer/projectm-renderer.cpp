@@ -436,8 +436,8 @@ struct ProjectMRenderer::Impl {
 	hp::Status status;
 	std::string loading; // see setLoading
 	std::string error;   // ours: the helper can't start, or stopped
-	std::shared_ptr<AudioTap> tap;
-	bool tapChanged = false;
+	std::shared_ptr<pm::audio::Feed> feed;
+	bool feedChanged = false;
 	uint64_t audioCursor = 0;
 	std::vector<float> audio;
 	bool sawCrash = false;
@@ -558,21 +558,21 @@ struct ProjectMRenderer::Impl {
 	// On the helper's writer thread, before each frame request.
 	void addAudio(hp::Writer &w)
 	{
-		std::shared_ptr<AudioTap> t;
+		std::shared_ptr<pm::audio::Feed> f;
 		{
 			std::lock_guard lock(mutex);
-			t = tap;
-			if (tapChanged) {
-				tapChanged = false;
-				audioCursor = t ? t->ring().written() : 0;
+			f = feed;
+			if (feedChanged) {
+				feedChanged = false;
+				audioCursor = f ? f->stereoWritten() : 0;
 			}
 		}
-		if (!t) {
+		if (!f) {
 			return;
 		}
 		constexpr size_t kMaxFrames = 4800; // 100 ms at 48 kHz
 		audio.resize(kMaxFrames * 2);
-		const size_t frames = t->ring().readSince(audioCursor, audio.data(), kMaxFrames);
+		const size_t frames = f->readStereo(audioCursor, audio.data(), kMaxFrames);
 		w.raw(audio.data(), frames * 2 * sizeof(float));
 	}
 };
@@ -638,11 +638,12 @@ ProjectMRenderer::~ProjectMRenderer()
 	}
 }
 
-void ProjectMRenderer::setAudio(std::shared_ptr<AudioTap> tap)
+void ProjectMRenderer::setAudio(std::shared_ptr<pm::audio::Feed> feed)
 {
+	// The old feed goes after the lock: closing a device takes a moment.
 	std::lock_guard lock(impl_->mutex);
-	impl_->tap = std::move(tap);
-	impl_->tapChanged = true;
+	impl_->feed.swap(feed);
+	impl_->feedChanged = true;
 }
 
 void ProjectMRenderer::loadPreset(const std::string &path, bool smooth)
@@ -937,6 +938,24 @@ size_t PreviewRenderer::pending() const
 
 namespace pm::viz {
 
+namespace {
+
+// The shared audio feed, as the engine reads it.
+class FeedStream : public AudioStream {
+public:
+	explicit FeedStream(std::shared_ptr<pm::audio::Feed> feed) : feed_(std::move(feed)) {}
+	size_t readSince(uint64_t &cursor, float *out, size_t maxFrames) const override
+	{
+		return feed_->readStereo(cursor, out, maxFrames);
+	}
+	uint64_t written() const override { return feed_->stereoWritten(); }
+
+private:
+	std::shared_ptr<pm::audio::Feed> feed_;
+};
+
+} // namespace
+
 struct ProjectMRenderer::Impl {
 	ProjectMEngine engine;
 	Impl(RendererConfig config, Events events) : engine(std::move(config), std::move(events)) {}
@@ -947,10 +966,9 @@ ProjectMRenderer::ProjectMRenderer(RendererConfig config, Events events)
 {
 }
 ProjectMRenderer::~ProjectMRenderer() = default;
-void ProjectMRenderer::setAudio(std::shared_ptr<AudioTap> tap)
+void ProjectMRenderer::setAudio(std::shared_ptr<pm::audio::Feed> feed)
 {
-	// The ring lives in the tap: keep the tap alive with it.
-	impl_->engine.setAudio(tap ? std::shared_ptr<const AudioRing>(tap, &tap->ring()) : nullptr);
+	impl_->engine.setAudio(feed ? std::make_shared<FeedStream>(std::move(feed)) : nullptr);
 }
 void ProjectMRenderer::loadPreset(const std::string &path, bool smooth)
 {

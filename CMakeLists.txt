@@ -455,8 +455,6 @@ include(cmake/projectm.cmake)
 target_sources(
   obs-projection-mapping
   PRIVATE
-    src/plugin/visualizer/audio-bus.cpp
-    src/plugin/visualizer/audio-bus.hpp
     src/plugin/visualizer/milkdrop-source.cpp
     src/plugin/visualizer/milkdrop-source.hpp
     src/plugin/visualizer/preset-browser-dock.cpp

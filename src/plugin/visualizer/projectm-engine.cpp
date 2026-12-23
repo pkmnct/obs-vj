@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace pm::viz {
 
@@ -314,7 +315,7 @@ struct ProjectMEngine::Shared {
 	bool active = true;
 	int frameRequests = 0;
 	std::optional<std::pair<std::string, bool>> pendingPreset;
-	std::shared_ptr<const AudioRing> tap;
+	std::shared_ptr<const AudioStream> tap;
 	RendererFrame front;
 	std::string current;
 	std::string error;
@@ -456,10 +457,12 @@ std::string ProjectMEngine::activePreset() const
 	return shared_->loadingSince.load() ? shared_->loadingPath : shared_->current;
 }
 
-void ProjectMEngine::setAudio(std::shared_ptr<const AudioRing> tap)
+void ProjectMEngine::setAudio(std::shared_ptr<const AudioStream> tap)
 {
+	// The old one goes after the lock: closing an audio device takes a
+	// moment, and OBS's graphics thread wants this lock every frame.
 	std::lock_guard lock(shared_->mutex);
-	shared_->tap = std::move(tap);
+	shared_->tap.swap(tap);
 }
 
 void ProjectMEngine::loadPreset(const std::string &path, bool smooth)
@@ -602,7 +605,7 @@ void ProjectMEngine::run(std::shared_ptr<Shared> shared)
 	const unsigned int maxPcm = std::max(1u, projectm_pcm_get_max_samples());
 	std::vector<float> pcm(size_t(maxPcm) * 2);
 	uint64_t audioCursor = 0;
-	std::shared_ptr<const AudioRing> tap;
+	std::shared_ptr<const AudioStream> tap;
 
 	RendererFrame back;
 	uint64_t serial = 0;
@@ -614,6 +617,7 @@ void ProjectMEngine::run(std::shared_ptr<Shared> shared)
 	for (;;) {
 		GlContext::pumpMessages();
 		std::optional<std::pair<std::string, bool>> preset;
+		std::shared_ptr<const AudioStream> oldTap; // let go after the lock (see setAudio)
 		{
 			std::unique_lock lock(shared->mutex);
 			// One frame per OBS frame (requestFrame, from video_tick), so
@@ -627,7 +631,7 @@ void ProjectMEngine::run(std::shared_ptr<Shared> shared)
 			shared->frameRequests = 0;
 			preset.swap(shared->pendingPreset);
 			if (tap != shared->tap) {
-				tap = shared->tap;
+				oldTap = std::exchange(tap, shared->tap);
 				audioCursor = tap ? tap->written() : 0;
 			}
 		}

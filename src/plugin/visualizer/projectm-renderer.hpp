@@ -14,7 +14,7 @@
 // heartbeat; the owner can abandon() the renderer (killing its helper) and
 // start a new one.
 
-#include "plugin/visualizer/audio-bus.hpp"
+#include "plugin/audio/audio-feed.hpp"
 #include "plugin/visualizer/projectm-engine.hpp"
 
 #include <cstdint>
@@ -35,7 +35,8 @@ public:
 	// Stops it, waiting up to 3 s; then kills the helper.
 	~ProjectMRenderer();
 
-	void setAudio(std::shared_ptr<AudioTap> tap);
+	// The feed it reacts to; null for none.
+	void setAudio(std::shared_ptr<pm::audio::Feed> feed);
 	// Loads a preset (soft cut when `smooth`). Last request wins.
 	void loadPreset(const std::string &path, bool smooth);
 	// Renders only while active, one frame per request (OBS's video_tick).

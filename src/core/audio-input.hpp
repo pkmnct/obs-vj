@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -189,6 +190,13 @@ constexpr int kMaxMixTracks = 6;
 FeedKey parseFeedKey(const std::string &key);
 std::string mixKey(int track);               // track 1..6; 1 -> ""
 std::string lineInKey(const std::string &deviceId);
+
+// How a MilkDrop source saves its audio choice. It differs from a feed key in
+// two ways, both kept so that saved scenes load unchanged: "" is None (not
+// the master mix, which is "mix:1"), and an OBS source is "source:<uuid>".
+// Nothing for None.
+std::optional<std::string> feedKeyFromVisualizer(const std::string &saved);
+std::string visualizerKeyFromFeed(const std::string &feedKey);
 
 // The setting name OBS's CoreAudio input uses to map output channel
 // `outChannel` (1-based) of the device `deviceUid` (mac-audio.c,
