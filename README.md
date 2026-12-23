@@ -203,7 +203,7 @@ to it. Otherwise find them under **Docks**.
   **Reset** (clear the source's transform and crop and size it to the full
   output) and Fit / Fill / Stretch, media transport (play/pause, restart, previous,
   next; speed for media sources), the opacity fader and hue dial (both
-  follow MIDI live), mute, grid on/off with tile counts, distort, the
+  follow MIDI live; a channel faded to zero stops rendering), mute, grid on/off with tile counts, distort, the
   chroma key, blend mode, the crossfade time, and **Channel FX...** /
   **Source FX...** for the full filter dialogs.
 - **Chroma key**: **Key** turns it on; the swatch picks green, blue,
@@ -269,6 +269,10 @@ by name, so renaming or swapping sources never breaks a mapping.
   button and choose **Learn MIDI...**, then move a control. A dot marks
   controls that MIDI drives; the tooltip says by what. **Forget MIDI**
   removes it. Learned mappings override a strip's role on the same control.
+- **Pads that load**: right-click a library tile or clip and choose **MIDI
+  pad: load into** to make a pad load it into a lane, on the Tempo dock's
+  **Launch** boundary. In the MilkDrop Presets dock, **MIDI pad: play on**
+  makes a pad play that preset on a chosen MilkDrop source.
 - **Soft takeover**: after a value changes from elsewhere (the dock, a
   snapshot, a bank switch) a fader or knob does nothing until it reaches
   that value. The lane shows "Pick up: fader at 40%" meanwhile.
@@ -612,7 +616,18 @@ Clips showing **? BPM** have no tempo yet. Right-click **Clips** or a
 folder and choose **Analyse clips without a tempo** to analyse them in the
 background (the bar under the tiles shows progress and can cancel); the
 results are written to each clip's sidecar, so the Python player sees them
-too. **Analyse tempo** on a clip analyses one again.
+too. **Analyse tempo** on a clip analyses one again. Analysing also converts
+the clip to [HAP](#hap-the-vj-codec) beside the original, so it plays from
+the GPU. A clip with a converted file is listed once, under its own name.
+
+Right-click a clip for more:
+
+- **Re-label...** gives it a label to show instead of its file name. Clips
+  sort by label within their folder, so "01 Intro", "02 Drop" put them in
+  your own order. The file is not renamed, and labels are kept per computer.
+- **Filters...** opens the filters of its Clip source, made first if it has
+  none. They apply whenever the clip plays, in any lane.
+- **MIDI pad: load into** learns a pad that loads the clip into a lane.
 
 ### Codecs and memory
 
@@ -677,7 +692,8 @@ result) or pick a **Folder to convert** (with **Include subfolders**) and
 `.hapq.mov`) beside the original, which is kept; audio is not. The
 `.vj.json` sidecar (BPM, loop, downbeat) is copied to it, or written from
 the source's settings if the original had none, since a transcode keeps the
-clip's time line. Converted files are skipped on the next run. A 1080p30
+clip's time line. Converted files are skipped on the next run. A Clip source
+set to the original plays the converted file when there is one. A 1080p30
 clip converts at roughly twice real time.
 
 OBS's FFmpeg has no HAP encoder (it needs libsnappy), so the plugin
