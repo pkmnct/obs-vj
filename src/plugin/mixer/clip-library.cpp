@@ -1,6 +1,7 @@
 #include "plugin/mixer/clip-library.hpp"
 
 #include "plugin/clip/clip-analyzer.hpp"
+#include "plugin/clip/clip-convert.hpp"
 #include "plugin/clip/clip-sidecar.hpp"
 #include "plugin/module-paths.hpp"
 
@@ -18,6 +19,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
 #include <QTimer>
 
 #include <algorithm>
@@ -129,6 +131,12 @@ void ClipLibrary::load()
 	for (const QJsonValue &v : root.value("collapsed").toArray()) {
 		collapsed_.insert(v.toString());
 	}
+	const QJsonObject labels = root.value("labels").toObject();
+	for (auto it = labels.begin(); it != labels.end(); ++it) {
+		if (!it.value().toString().isEmpty()) {
+			labels_.insert(it.key(), it.value().toString());
+		}
+	}
 }
 
 void ClipLibrary::save() const
@@ -143,6 +151,11 @@ void ClipLibrary::save() const
 	QStringList collapsed(collapsed_.begin(), collapsed_.end());
 	collapsed.sort();
 	root["collapsed"] = QJsonArray::fromStringList(collapsed);
+	QJsonObject labels;
+	for (auto it = labels_.begin(); it != labels_.end(); ++it) {
+		labels[it.key()] = it.value();
+	}
+	root["labels"] = labels;
 	QSaveFile file(path);
 	if (file.open(QIODevice::WriteOnly)) {
 		file.write(QJsonDocument(root).toJson());
@@ -227,9 +240,6 @@ void ClipLibrary::rescan()
 std::vector<ClipFile> ClipLibrary::scanFolders(const QStringList &folders, QStringList &dirs)
 {
 	std::vector<ClipFile> files;
-	QCollator collator;
-	collator.setNumericMode(true);
-	collator.setCaseSensitivity(Qt::CaseInsensitive);
 	for (const QString &root : folders) {
 		if (!QFileInfo(root).isDir()) {
 			continue;
@@ -258,16 +268,31 @@ std::vector<ClipFile> ClipLibrary::scanFolders(const QStringList &folders, QStri
 			readSidecar(clip);
 			found.push_back(std::move(clip));
 		}
-		std::sort(found.begin(), found.end(), [&collator](const ClipFile &a, const ClipFile &b) {
-			if (a.subfolder != b.subfolder) {
-				// A folder's own clips before its subfolders'.
-				if (a.subfolder.isEmpty() || b.subfolder.isEmpty()) {
-					return a.subfolder.isEmpty();
+		// Prefer HAP: a clip with a converted sibling (name.hap.mov, .hapa.mov,
+		// .hapq.mov) is listed once, as the HAP one, under the original's name.
+		auto key = [](const QString &p) { return QDir::cleanPath(QDir::fromNativeSeparators(p)).toLower(); };
+		QSet<QString> present;
+		for (const ClipFile &c : found) {
+			present.insert(key(c.path));
+		}
+		std::erase_if(found, [&](const ClipFile &c) {
+			for (int k = 0; k < clip::kHapKindCount; ++k) {
+				const QString converted =
+					QString::fromStdString(clip::convertedPath(c.path.toStdString(), (clip::HapKind)k));
+				if (key(converted) != key(c.path) && present.contains(key(converted))) {
+					return true;
 				}
-				return collator.compare(a.subfolder, b.subfolder) < 0;
 			}
-			return collator.compare(a.name, b.name) < 0;
+			return false;
 		});
+		for (ClipFile &c : found) {
+			for (const char *tag : {".hap", ".hapa", ".hapq"}) {
+				if (c.name.endsWith(tag, Qt::CaseInsensitive)) {
+					c.name.chop((int)strlen(tag));
+					break;
+				}
+			}
+		}
 		files.insert(files.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
 	}
 	return files;
@@ -330,8 +355,49 @@ void ClipLibrary::scanWorker()
 	}
 }
 
+void ClipLibrary::labelAndSort(std::vector<ClipFile> &files) const
+{
+	QCollator collator;
+	collator.setNumericMode(true);
+	collator.setCaseSensitivity(Qt::CaseInsensitive);
+	for (ClipFile &clip : files) {
+		clip.label = labels_.value(clip.path);
+	}
+	std::stable_sort(files.begin(), files.end(), [&](const ClipFile &a, const ClipFile &b) {
+		if (a.root != b.root) {
+			return folders_.indexOf(a.root) < folders_.indexOf(b.root);
+		}
+		if (a.subfolder != b.subfolder) {
+			// A folder's own clips before its subfolders'.
+			if (a.subfolder.isEmpty() || b.subfolder.isEmpty()) {
+				return a.subfolder.isEmpty();
+			}
+			return collator.compare(a.subfolder, b.subfolder) < 0;
+		}
+		const int byLabel = collator.compare(a.displayName(), b.displayName());
+		return byLabel != 0 ? byLabel < 0 : collator.compare(a.name, b.name) < 0;
+	});
+}
+
+void ClipLibrary::setLabel(const QString &path, const QString &label)
+{
+	const QString clean = label.trimmed();
+	if (clean == labels_.value(path)) {
+		return;
+	}
+	if (clean.isEmpty()) {
+		labels_.remove(path);
+	} else {
+		labels_.insert(path, clean);
+	}
+	save();
+	labelAndSort(files_);
+	emit filesChanged();
+}
+
 void ClipLibrary::applyScan(std::vector<ClipFile> files, const QStringList &dirs)
 {
+	labelAndSort(files);
 	const QStringList watched = watcher_->directories();
 	if (QSet<QString>(watched.begin(), watched.end()) != QSet<QString>(dirs.begin(), dirs.end())) {
 		if (!watched.isEmpty()) {
@@ -569,6 +635,23 @@ void ClipLibrary::analysisWorker()
 				blog(LOG_INFO, "[vj-mixer] analysed %s: %.2f BPM x %g, written to %s",
 				     path.toUtf8().constData(), analysis.result.bpm, analysis.result.multiplier,
 				     written.c_str());
+				// Analysed clips are also converted to HAP so they play from the GPU. The
+				// sidecar is written first: the conversion copies it beside the new clip.
+				// A failed conversion does not undo the analysis; it is reported.
+				clip::ConvertOptions options;
+				options.kind = clip::HapKind::Hap;
+				const clip::ConvertResult converted = clip::convertToHap(
+					path.toStdString(), options, [this](double) { return !cancelAnalysis_; });
+				if (converted.cancelled || cancelAnalysis_) {
+					ok = false;
+					error = "cancelled";
+				} else if (!converted.ok) {
+					ok = false;
+					error = "analysed, but HAP conversion failed: " + converted.error;
+				} else if (!converted.skipped) {
+					blog(LOG_INFO, "[vj-mixer] converted %s to %s", path.toUtf8().constData(),
+					     converted.output.c_str());
+				}
 			} else {
 				error = "could not write " + written;
 			}

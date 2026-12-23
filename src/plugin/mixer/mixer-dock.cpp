@@ -375,7 +375,7 @@ public:
 		: QWidget(parent),
 		  dock_(dock),
 		  path_(clip.path),
-		  name_(clip.name)
+		  name_(clip.displayName())
 	{
 		setFixedSize(kTileBox);
 		setCursor(Qt::OpenHandCursor);
@@ -1555,8 +1555,14 @@ MixerDock::MixerDock(ChannelManager *mixer, MidiRouter *midi, QWidget *parent)
 	connect(lib->removeButton, &QToolButton::clicked, this, [this] { removeFromLibrary(selectedSource_); });
 	connect(lib->propertiesButton, &QToolButton::clicked, this,
 		[this] { mixer_->openSourceProperties(selectedSource_); });
-	connect(lib->filtersButton, &QToolButton::clicked, this,
-		[this] { mixer_->openSourceFiltersByUuid(selectedSource_); });
+	connect(lib->filtersButton, &QToolButton::clicked, this, [this] {
+		// A selected clip without a source yet gets one, so its filters can be set before it plays.
+		if (selectedSource_.empty() && !selectedClip_.isEmpty()) {
+			openClipFilters(selectedClip_);
+		} else {
+			mixer_->openSourceFiltersByUuid(selectedSource_);
+		}
+	});
 	libraryLayout->addLayout(libraryTop);
 
 	lib->empty = new QLabel("The library is empty. Use + to add a new source, an existing source or scene, "
@@ -1843,6 +1849,19 @@ void MixerDock::loadClip(int channel, const QString &path)
 	mixer_->load(channel, uuid);
 }
 
+void MixerDock::openClipFilters(const QString &path)
+{
+	OBSSource source = mixer_->clipSourceFor(path);
+	if (!source) {
+		source = mixer_->createClipSource(path);
+	}
+	if (!source) {
+		QMessageBox::warning(this, "VJ Library", "Could not make a Clip source for " + path);
+		return;
+	}
+	mixer_->openSourceFiltersByUuid(obs_source_get_uuid(source));
+}
+
 void MixerDock::runSetup()
 {
 	QString report;
@@ -2068,7 +2087,7 @@ void MixerDock::rebuildLibraryNow()
 		keys.push_back("folder\n" + folder.toStdString());
 	}
 	for (const ClipFile &file : files) {
-		keys.push_back("clip\n" + file.path.toStdString());
+		keys.push_back("clip\n" + file.path.toStdString() + "\n" + file.label.toStdString());
 	}
 	if (keys != lib->keys) {
 		lib->keys = keys;
@@ -2158,7 +2177,7 @@ void MixerDock::rebuildLibraryNow()
 			if (it != clipSources.end()) {
 				tile->setSourceUuid(it->second);
 			}
-			tile->setProperty("filterText", file.name + " " + file.subfolder);
+			tile->setProperty("filterText", file.name + " " + file.label + " " + file.subfolder);
 			section->items.push_back(tile);
 			lib->clipTiles.push_back(tile);
 		}
@@ -2867,6 +2886,25 @@ void MixerDock::showClipMenu(const QString &path, const QPoint &globalPos)
 	menu.addAction("Show in folder", this, [path] {
 		QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
 	});
+	// By file, so the pad still works if the Clip source is removed or not made yet.
+	addLoadMidiActions(&menu, "file:" + path.toStdString());
+	menu.addAction("Filters...", this, [this, path] { openClipFilters(path); })
+		->setToolTip("Filters added here apply whenever this clip plays, in any lane");
+	menu.addAction("Re-label...", this, [this, path] {
+		const ClipFile *clip = clips_->file(path);
+		if (!clip) {
+			return;
+		}
+		bool ok = false;
+		const QString label = QInputDialog::getText(
+			this, "Re-label clip",
+			"Label (clips sort by label within their folder, e.g. \"01 Intro\"; empty restores \"" + clip->name +
+				"\"):",
+			QLineEdit::Normal, clip->label, &ok);
+		if (ok) {
+			clips_->setLabel(path, label);
+		}
+	});
 	if (!uuid.empty()) {
 		menu.addSeparator();
 		menu.addAction("Remove Clip source from library...", this, [this, uuid] { removeFromLibrary(uuid); });
@@ -2883,7 +2921,7 @@ void MixerDock::updateLibraryButtons()
 	const bool selected = !selectedSource_.empty();
 	lib->removeButton->setEnabled(selected);
 	lib->propertiesButton->setEnabled(selected);
-	lib->filtersButton->setEnabled(selected);
+	lib->filtersButton->setEnabled(selected || !selectedClip_.isEmpty());
 }
 
 void MixerDock::populateAddMenu()
@@ -3010,6 +3048,7 @@ void MixerDock::showLibraryMenu(const std::string &uuid, const QPoint &globalPos
 		load->addAction(QString::fromStdString(channelSceneName(ch)), this,
 				[this, ch, uuid] { mixer_->load(ch, uuid); });
 	}
+	addLoadMidiActions(&menu, uuid);
 	menu.addSeparator();
 	menu.addAction("Rename...", this, [this, uuid] { renameSource(uuid); });
 	menu.addAction("Properties...", this, [this, uuid] { mixer_->openSourceProperties(uuid); });
@@ -3046,6 +3085,21 @@ void MixerDock::addMidiActions(QMenu *menu, const std::vector<MidiHookTarget> &t
 			menu->addAction("Forget MIDI" + suffix + ": " + bound, this, [this, target] { midi_->forget(target); });
 		}
 	}
+}
+
+void MixerDock::addLoadMidiActions(QMenu *menu, const std::string &sourceRef)
+{
+	QMenu *sub = menu->addMenu("MIDI pad: load into");
+	for (int ch : laneOrder_) {
+		const midi::Target target{midi::Param::LoadSource, ch, sourceRef, 0};
+		const QString lane = QString::fromStdString(channelSceneName(ch));
+		sub->addAction("Learn pad for " + lane + "...", this, [this, target] { midi_->startLearn(target); });
+		const QString bound = midi_->bindingLabel(target);
+		if (!bound.isEmpty()) {
+			sub->addAction("Forget " + bound + " (" + lane + ")", this, [this, target] { midi_->forget(target); });
+		}
+	}
+	sub->setEnabled(!laneOrder_.empty());
 }
 
 void MixerDock::attachMidi(QWidget *widget, std::vector<MidiHookTarget> targets, bool menu)

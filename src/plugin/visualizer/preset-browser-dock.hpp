@@ -12,9 +12,15 @@
 
 class QWidget;
 
+namespace pm {
+class MidiRouter;
+}
+
 namespace pm::viz {
 
-QWidget *createPresetBrowserDock(QWidget *parent);
+// `midi` (may be null) lets a preset be bound to a controller pad, to play on
+// a chosen MilkDrop source.
+QWidget *createPresetBrowserDock(QWidget *parent, MidiRouter *midi);
 // OBS_FRONTEND_EVENT_EXIT: stops polling sources before they go away.
 void shutdownPresetBrowser();
 

@@ -354,7 +354,7 @@ bool obs_module_load(void)
 	}
 	pm::tempo::addTempoStatusBar(mainWindow);
 
-	QWidget *presetDock = pm::viz::createPresetBrowserDock(mainWindow);
+	QWidget *presetDock = pm::viz::createPresetBrowserDock(mainWindow, midiRouter);
 	if (!obs_frontend_add_dock_by_id("pm-milkdrop-presets", "MilkDrop Presets", presetDock)) {
 		blog(LOG_ERROR, "[projection-mapping] could not add the MilkDrop Presets dock");
 		delete presetDock;

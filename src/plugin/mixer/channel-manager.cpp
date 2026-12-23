@@ -1962,6 +1962,29 @@ OBSSource ChannelManager::createClipSource(const QString &path)
 	return source.Get();
 }
 
+std::string ChannelManager::resolveSourceRef(const std::string &ref, bool create)
+{
+	if (ref.rfind("file:", 0) == 0) {
+		const QString path = QString::fromStdString(ref.substr(5));
+		OBSSource source = clipSourceFor(path);
+		if (!source && create && QFileInfo::exists(path)) {
+			source = createClipSource(path);
+		}
+		return source ? obs_source_get_uuid(source) : std::string();
+	}
+	OBSSourceAutoRelease source = ref.empty() ? nullptr : obs_get_source_by_uuid(ref.c_str());
+	return source ? ref : std::string();
+}
+
+bool ChannelManager::sourceRefAvailable(const std::string &ref) const
+{
+	if (ref.rfind("file:", 0) == 0) {
+		return QFileInfo::exists(QString::fromStdString(ref.substr(5)));
+	}
+	OBSSourceAutoRelease source = ref.empty() ? nullptr : obs_get_source_by_uuid(ref.c_str());
+	return source != nullptr;
+}
+
 ChannelManager::LibraryRemoval ChannelManager::checkRemoval(const std::string &uuid) const
 {
 	LibraryRemoval removal;

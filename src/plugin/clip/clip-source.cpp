@@ -841,6 +841,8 @@ struct AnalysisDone {
 	bool ok;
 	FileAnalysis analysis;
 	std::string error;
+	std::string newFile;       // the HAP clip converted from the analysed one, to switch to
+	std::string convertError;  // the conversion failed (the analysis still stands)
 };
 
 std::string analysisText(const FileAnalysis &a)
@@ -856,6 +858,8 @@ std::string analysisText(const FileAnalysis &a)
 	}
 	return text;
 }
+
+std::string baseName(const std::string &path);
 
 // UI thread: writes the results into the source's settings.
 void applyAnalysis(void *param)
@@ -874,7 +878,14 @@ void applyAnalysis(void *param)
 			}
 			obs_data_set_double(changes, kLoopStart, r.loopStart);
 			obs_data_set_double(changes, kLoopEnd, r.loopEnd);
-			obs_data_set_default_string(settings, kAnalysisStatus, analysisText(done->analysis).c_str());
+			std::string status = analysisText(done->analysis);
+			if (!done->newFile.empty()) {
+				obs_data_set_string(changes, kFile, done->newFile.c_str());
+				status += " Converted to " + baseName(done->newFile) + ".";
+			} else if (!done->convertError.empty()) {
+				status += " HAP conversion failed: " + done->convertError;
+			}
+			obs_data_set_default_string(settings, kAnalysisStatus, status.c_str());
 			obs_source_update(source, changes);
 			obs_data_release(changes);
 			blog(LOG_INFO, "[projection-mapping] clip '%s': analysed %zu frames at %.2f/s: %s",
@@ -913,6 +924,25 @@ bool onAnalyze(obs_properties_t *, obs_property_t *, void *data)
 	clip->analysis = std::thread([clip, path] {
 		auto *done = new AnalysisDone{clip->weak, false, {}, {}};
 		done->ok = analyzeFile(path, clip->cancelAnalysis, done->analysis, done->error);
+		if (done->ok) {
+			// Also convert to HAP. The sidecar goes first: the conversion copies it
+			// beside the new clip. A failed conversion leaves the analysis standing.
+			std::string written;
+			if (writeAnalysisSidecar(path, done->analysis, written)) {
+				ConvertOptions options;
+				options.kind = HapKind::Hap;
+				const ConvertResult r = convertToHap(path, options, [clip](double) {
+					return !clip->cancelAnalysis;
+				});
+				if (r.ok && r.output != path) {
+					done->newFile = r.output;
+				} else if (!r.ok && !r.cancelled) {
+					done->convertError = r.error;
+				}
+			} else {
+				done->convertError = "could not write " + written;
+			}
+		}
 		clip->analyzing = false;
 		obs_queue_task(OBS_TASK_UI, applyAnalysis, done, false);
 	});

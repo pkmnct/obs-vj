@@ -359,7 +359,15 @@ int Milkdrop::takeRequested()
 	if (path.empty()) {
 		return -1;
 	}
-	const auto it = std::find(folder.paths.begin(), folder.paths.end(), path);
+	auto it = std::find(folder.paths.begin(), folder.paths.end(), path);
+	if (it == folder.paths.end() && folderKeys.size() == folder.paths.size()) {
+		// A path from a MIDI binding or typed by hand may differ in slashes
+		// or case from the folder's own spelling.
+		const auto key = std::find(folderKeys.begin(), folderKeys.end(), presetPathKey(path));
+		if (key != folderKeys.end()) {
+			it = folder.paths.begin() + (key - folderKeys.begin());
+		}
+	}
 	if (it == folder.paths.end()) {
 		blog(LOG_WARNING, "%s '%s': not playing '%s': it is not in the source's preset folder", kLog,
 		     obs_source_get_name(source), path.c_str());

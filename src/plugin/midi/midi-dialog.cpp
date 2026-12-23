@@ -17,6 +17,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPointer>
@@ -27,6 +28,7 @@
 #include <QTableWidget>
 #include <QTimer>
 #include <QTreeWidget>
+#include <string_view>
 #include <QVBoxLayout>
 
 namespace pm {
@@ -63,8 +65,39 @@ std::optional<Target> chooseTarget(QWidget *parent, ChannelManager *mixer)
 	}
 	auto *snapshot = new QSpinBox;
 	snapshot->setRange(1, 64);
+	auto *source = new QComboBox;
+	for (const OBSSource &s : mixer->librarySources()) {
+		source->addItem(QString::fromUtf8(obs_source_get_name(s)), QString::fromUtf8(obs_source_get_uuid(s)));
+	}
 	form->addRow("Control", param);
 	form->addRow("Channel", channel);
+	form->addRow("Source to load", source);
+	// A MilkDrop preset: which MilkDrop source plays which .milk file.
+	auto *milkdrop = new QComboBox;
+	obs_enum_sources(
+		[](void *param, obs_source_t *s) {
+			if (std::string_view(obs_source_get_unversioned_id(s)) == "pm_milkdrop_source") {
+				auto *combo = static_cast<QComboBox *>(param);
+				combo->addItem(QString::fromUtf8(obs_source_get_name(s)), QString::fromUtf8(obs_source_get_uuid(s)));
+			}
+			return true;
+		},
+		milkdrop);
+	auto *presetFile = new QLineEdit;
+	presetFile->setPlaceholderText("a .milk preset (right-click one in the MilkDrop Presets dock to pick from the browser)");
+	auto *browse = new QPushButton("Browse...");
+	auto *presetRow = new QHBoxLayout;
+	presetRow->addWidget(presetFile, 1);
+	presetRow->addWidget(browse);
+	QObject::connect(browse, &QPushButton::clicked, &dialog, [&dialog, presetFile] {
+		const QString file = QFileDialog::getOpenFileName(&dialog, "MilkDrop preset", presetFile->text(),
+								  "MilkDrop presets (*.milk);;All files (*)");
+		if (!file.isEmpty()) {
+			presetFile->setText(QDir::toNativeSeparators(file));
+		}
+	});
+	form->addRow("MilkDrop source", milkdrop);
+	form->addRow("Preset file", presetRow);
 	form->addRow("Master filter", filter);
 	form->addRow("Snapshot", snapshot);
 	auto update = [&] {
@@ -72,6 +105,10 @@ std::optional<Target> chooseTarget(QWidget *parent, ChannelManager *mixer)
 		channel->setEnabled(paramInfo(p).perChannel);
 		filter->setEnabled(p == Param::MasterFilterEnabled || p == Param::MasterFilterValue);
 		snapshot->setEnabled(p == Param::RecallSnapshot);
+		source->setEnabled(p == Param::LoadSource);
+		milkdrop->setEnabled(p == Param::MilkdropPreset);
+		presetFile->setEnabled(p == Param::MilkdropPreset);
+		browse->setEnabled(p == Param::MilkdropPreset);
 	};
 	QObject::connect(param, &QComboBox::currentIndexChanged, &dialog, update);
 	update();
@@ -97,6 +134,24 @@ std::optional<Target> chooseTarget(QWidget *parent, ChannelManager *mixer)
 	}
 	if (t.param == Param::RecallSnapshot) {
 		t.index = snapshot->value();
+	}
+	if (t.param == Param::LoadSource) {
+		if (source->currentData().toString().isEmpty()) {
+			QMessageBox::information(parent, "New mapping",
+						 "The library has no sources to load. Add one, or right-click a clip in the library "
+						 "and learn MIDI there.");
+			return std::nullopt;
+		}
+		t.name = source->currentData().toString().toStdString();
+	}
+	if (t.param == Param::MilkdropPreset) {
+		if (milkdrop->currentData().toString().isEmpty() || presetFile->text().trimmed().isEmpty()) {
+			QMessageBox::information(parent, "New mapping",
+						 "Pick a MilkDrop source and a preset file (the source must already exist).");
+			return std::nullopt;
+		}
+		t.name = milkdropRef(milkdrop->currentData().toString().toStdString(),
+				     QDir::toNativeSeparators(presetFile->text().trimmed()).toStdString());
 	}
 	return t;
 }

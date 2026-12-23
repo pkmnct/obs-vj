@@ -198,6 +198,14 @@ public:
 	// A Clip source for `path`, named after the file and added to the
 	// library (its properties are not opened). Null if it cannot be made.
 	OBSSource createClipSource(const QString &path);
+	// A saved reference to a source, as a MIDI "load source" binding keeps
+	// it: a source uuid, or "file:<path>" for a clip file. Returns the
+	// source's uuid, or empty. `create` makes the file's Clip source if the
+	// library has none.
+	std::string resolveSourceRef(const std::string &ref, bool create);
+	// Whether the reference can be resolved (a source that exists, or a file
+	// that does).
+	bool sourceRefAvailable(const std::string &ref) const;
 	// The file a Clip source plays; empty for other sources.
 	static QString clipFile(obs_source_t *source);
 
