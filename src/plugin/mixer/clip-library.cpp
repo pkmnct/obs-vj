@@ -362,6 +362,22 @@ void ClipLibrary::labelAndSort(std::vector<ClipFile> &files) const
 	collator.setCaseSensitivity(Qt::CaseInsensitive);
 	for (ClipFile &clip : files) {
 		clip.label = labels_.value(clip.path);
+		if (clip.label.isEmpty()) {
+			// A HAP clip shown in place of its original keeps the original's label.
+			const QString stem = clip.path.left(clip.path.lastIndexOf('.')); // ".../name.hap"
+			const int dot = stem.lastIndexOf('.');
+			const QString tag = dot > 0 ? stem.mid(dot) : QString();
+			if (tag.compare(".hap", Qt::CaseInsensitive) == 0 || tag.compare(".hapa", Qt::CaseInsensitive) == 0 ||
+			    tag.compare(".hapq", Qt::CaseInsensitive) == 0) {
+				const QString base = stem.left(dot) + ".";
+				for (auto it = labels_.begin(); it != labels_.end(); ++it) {
+					if (it.key().startsWith(base, Qt::CaseInsensitive) && it.key().indexOf('.', base.size()) < 0) {
+						clip.label = it.value();
+						break;
+					}
+				}
+			}
+		}
 	}
 	std::stable_sort(files.begin(), files.end(), [&](const ClipFile &a, const ClipFile &b) {
 		if (a.root != b.root) {

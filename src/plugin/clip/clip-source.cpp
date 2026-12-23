@@ -4,6 +4,8 @@
 #include "plugin/clip/clip-analyzer.hpp"
 #include "plugin/clip/clip-cache.hpp"
 #include "plugin/clip/clip-convert.hpp"
+
+#include <filesystem>
 #include "plugin/clip/clip-sidecar.hpp"
 #include "plugin/tempo/tempo-service.hpp"
 
@@ -519,11 +521,31 @@ void getDefaults(obs_data_t *settings)
 	obs_data_set_default_bool(settings, kConvertSubfolders, false);
 }
 
+// The file to decode for `path`: its converted HAP sibling (name.hap.mov,
+// .hapa.mov, .hapq.mov) when one exists, else `path`. The setting keeps the
+// original path, so labels, MIDI bindings and sidecars stay attached to it.
+std::string preferHap(const std::string &path)
+{
+	if (path.empty()) {
+		return path;
+	}
+	for (int k = 0; k < kHapKindCount; ++k) {
+		const std::string converted = convertedPath(path, (HapKind)k);
+		std::error_code ec;
+		if (converted != path && std::filesystem::exists(
+			    std::filesystem::path(std::u8string(converted.begin(), converted.end())), ec)) {
+			return converted;
+		}
+	}
+	return path;
+}
+
 void update(void *data, obs_data_t *settings)
 {
 	auto *clip = static_cast<Clip *>(data);
 	const std::string path = obs_data_get_string(settings, kFile);
 	applySidecarDefaults(settings, path);
+	const std::string playPath = preferHap(path);
 
 	Settings s;
 	s.mode = modeFromKey(obs_data_get_string(settings, kMode)).value_or(Mode::BeatLock);
@@ -536,14 +558,14 @@ void update(void *data, obs_data_t *settings)
 	s.loop = obs_data_get_bool(settings, kLoop);
 
 	FrameCache::Config config;
-	config.path = path;
+	config.path = playPath;
 	config.loopStart = s.loopStart;
 	config.loopEnd = s.loopEnd;
 	config.downbeat = s.downbeat;
 	config.limitBytes = (size_t)std::max(0LL, obs_data_get_int(settings, kCacheMb)) << 20;
 
 	std::lock_guard lock(clip->mutex);
-	if (path != clip->cacheConfig.path && !clip->cpuForced) {
+	if (playPath != clip->cacheConfig.path && !clip->cpuForced) {
 		// A new file gets the GPU path again.
 		clip->allowCompressed = true;
 		clip->gpuFailed = false;

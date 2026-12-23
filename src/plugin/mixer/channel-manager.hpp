@@ -307,6 +307,12 @@ private:
 	OBSSourceAutoRelease compositorFilter() const;
 	std::string blendOf(int channel) const; // fixed-function or shader mode key
 	obs_sceneitem_t *mixItem(int channel) const;    // not referenced
+	// A channel faded out completely (its own fader or the master) is hidden, so
+	// its sources stop rendering; fading up shows it again. `userVisible` -1 keeps
+	// the channel's own visible/mute state, 0 or 1 sets it.
+	void applyFade(int channel, int userVisible = -1);
+	void applyFadeAll();
+	double masterOpacity() const;
 	obs_sceneitem_t *loadedItem(int channel) const; // not referenced
 	OBSSourceAutoRelease loadedSource(int channel) const;
 	void updateFilter(obs_source_t *filter, const char *key, double value, bool integer = false);
