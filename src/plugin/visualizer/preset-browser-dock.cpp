@@ -62,7 +62,7 @@ namespace pm::viz {
 namespace {
 
 constexpr const char *kSourceId = "pm_milkdrop_source";
-constexpr const char *kLog = "[projection-mapping] preset browser:";
+constexpr const char *kLog = "[obs-vj] preset browser:";
 // The animated preview: OpenDrop VJ samples a frame every kPreviewStride
 // rendered frames; at 60 fps that is 12 frames a second.
 constexpr int kPreviewFrameMs = 1000 * cache::kPreviewStride / 60;

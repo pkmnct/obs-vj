@@ -39,9 +39,9 @@ ui_*.h
 .DS_Store
 
 # OBS plugin output
-obs-projection-mapping.dll
-obs-projection-mapping.so
-obs-projection-mapping.dylib
+obs-vj.dll
+obs-vj.so
+obs-vj.dylib
 
 # Fetched OBS SDK and dependencies (scripts/setup-obs-sdk.ps1)
 .deps/

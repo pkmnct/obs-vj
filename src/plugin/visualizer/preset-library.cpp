@@ -20,7 +20,7 @@ namespace pm::viz {
 
 namespace {
 
-constexpr const char *kLog = "[projection-mapping] milkdrop:";
+constexpr const char *kLog = "[obs-vj] milkdrop:";
 
 QString fromUtf8(const std::string &s)
 {

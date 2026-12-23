@@ -16,7 +16,7 @@
 //   signal void pm_tempo_bar(int bar, float bpm)
 //
 // Signals fire on the OBS graphics thread, once per beat and bar crossed.
-// Settings are per machine (plugin_config/obs-projection-mapping/tempo.json),
+// Settings are per machine (plugin_config/obs-vj/tempo.json),
 // like the MIDI settings: the DJ gear belongs to the computer.
 
 #include "core/tempo.hpp"

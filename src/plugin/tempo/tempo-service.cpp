@@ -125,7 +125,7 @@ void Service::startup()
 	gService->inputs_ = createTempoInputs();
 	gService->startInputs();
 	obs_add_tick_callback(onTick, gService);
-	blog(LOG_INFO, "[projection-mapping] tempo: %zu input(s)", gService->inputs_.size());
+	blog(LOG_INFO, "[obs-vj] tempo: %zu input(s)", gService->inputs_.size());
 }
 
 void Service::shutdown()
@@ -197,7 +197,7 @@ void Service::saveSettings()
 	}
 	os_mkdirs(QFileInfo(path).absolutePath().toUtf8().constData());
 	if (!obs_data_save_json_pretty_safe(settings_, path.toUtf8().constData(), "tmp", "bak")) {
-		blog(LOG_WARNING, "[projection-mapping] tempo: could not save %s", path.toUtf8().constData());
+		blog(LOG_WARNING, "[obs-vj] tempo: could not save %s", path.toUtf8().constData());
 	}
 }
 

@@ -31,7 +31,7 @@ namespace pm::viz {
 
 namespace {
 
-constexpr const char *kLog = "[projection-mapping] milkdrop:";
+constexpr const char *kLog = "[obs-vj] milkdrop:";
 // Frames a preset renders cleanly after loading before it counts as good.
 constexpr uint64_t kSettleFrames = 90;
 

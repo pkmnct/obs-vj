@@ -417,7 +417,7 @@ bool MappingController::setCanvasSize(QSize size, QString *error)
 	}
 	config_save_safe(config, "tmp", nullptr);
 
-	blog(LOG_INFO, "[projection-mapping] canvas set to %dx%d (output %dx%d)", base.width(), base.height(),
+	blog(LOG_INFO, "[obs-vj] canvas set to %dx%d (output %dx%d)", base.width(), base.height(),
 	     output.width(), output.height());
 	sync();
 	emit canvasChanged(applied);
@@ -496,13 +496,13 @@ QString MappingController::monitorFingerprint() const
 void MappingController::restoreLive(bool live, const QString &monitors)
 {
 	if (live && monitors != monitorFingerprint()) {
-		blog(LOG_INFO, "[projection-mapping] not restoring live outputs: the displays changed since they were "
+		blog(LOG_INFO, "[obs-vj] not restoring live outputs: the displays changed since they were "
 			       "live (turn them back on once the layout is checked)");
 		setLive(false);
 		return;
 	}
 	if (live && coversConsole()) {
-		blog(LOG_WARNING, "[projection-mapping] not restoring live outputs: a projection output is on the "
+		blog(LOG_WARNING, "[obs-vj] not restoring live outputs: a projection output is on the "
 				  "monitor OBS is on and would cover it");
 		setLive(false);
 		return;
@@ -532,7 +532,7 @@ void MappingController::warnIfHdr()
 		return;
 	}
 	if (ovi.colorspace == VIDEO_CS_2100_PQ || ovi.colorspace == VIDEO_CS_2100_HLG) {
-		blog(LOG_WARNING, "[projection-mapping] the canvas uses an HDR color space; outputs are drawn as SDR "
+		blog(LOG_WARNING, "[obs-vj] the canvas uses an HDR color space; outputs are drawn as SDR "
 				  "without tone mapping, so highlights will clip");
 		hdrWarned_ = true;
 	}
@@ -625,12 +625,12 @@ void MappingController::sync()
 				continue;
 			}
 			if (keep.count(o.id)) {
-				blog(LOG_WARNING, "[projection-mapping] duplicate output id %s ignored", o.id.c_str());
+				blog(LOG_WARNING, "[obs-vj] duplicate output id %s ignored", o.id.c_str());
 				continue;
 			}
 			const MonitorInfo *monitor = findMonitor(monitors_, o.monitor);
 			if (!monitor) {
-				blog(LOG_INFO, "[projection-mapping] %s: monitor not connected (%s)", o.name.c_str(),
+				blog(LOG_INFO, "[obs-vj] %s: monitor not connected (%s)", o.name.c_str(),
 				     o.monitor.devicePath.empty() ? "none assigned" : o.monitor.label.c_str());
 				continue;
 			}
@@ -642,7 +642,7 @@ void MappingController::sync()
 				window = it->second;
 				windows_.erase(it);
 			} else {
-				blog(LOG_INFO, "[projection-mapping] opening %s on %s", o.name.c_str(),
+				blog(LOG_INFO, "[obs-vj] opening %s on %s", o.name.c_str(),
 				     qUtf8Printable(monitor->label()));
 				window = new OutputWindow(monitor->screen, o.kind);
 			}

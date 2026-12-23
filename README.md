@@ -1,8 +1,20 @@
-# OBS Projection Mapping
+# OBS VJ
 
-An OBS Studio plugin that maps regions of the OBS canvas onto physical
-displays and projectors. Compose content in ordinary OBS scenes; the plugin
-renders slices of the program canvas into its own fullscreen output windows.
+An OBS Studio plugin for live visuals, made of parts that work alone or
+together:
+
+- **VJ Mixer**: channels, blend modes, snapshots and a source library, with
+  MIDI control.
+- **Clips**: beat-locked playback, HAP and a clip browser.
+- **Tempo**: one beat clock from tap, Ableton Link, Pro DJ Link, MIDI clock
+  or audio, and filters that move any setting with the beat or the music.
+- **MilkDrop** visualizers (projectM) that react to the mix, an OBS source
+  or a line-in.
+- **Projection mapping**: slices of the OBS canvas on displays and
+  projectors, in the plugin's own fullscreen output windows.
+
+It was called **obs-projection-mapping** up to 0.1.0-beta.1; see
+[Upgrading from obs-projection-mapping](#upgrading-from-obs-projection-mapping).
 
 Runs on Windows and macOS, in OBS 32.2 and newer (checked against OBS 33).
 
@@ -13,12 +25,12 @@ or newer on Apple Silicon.
 
 ### Windows
 
-1. Download `obs-projection-mapping-<version>-windows-x64.zip` from the
-   [latest release](https://github.com/pkmnct/obs-projection-mapping/releases/latest).
+1. Download `obs-vj-<version>-windows-x64.zip` from the
+   [latest release](https://github.com/pkmnct/obs-vj/releases/latest).
    (The `-pdb.zip` next to it holds debug symbols; you don't need it.)
 2. Close OBS.
 3. Extract the zip into `C:\ProgramData\obs-studio\plugins\`, so you end up
-   with `C:\ProgramData\obs-studio\plugins\obs-projection-mapping\bin\64bit\obs-projection-mapping.dll`.
+   with `C:\ProgramData\obs-studio\plugins\obs-vj\bin\64bit\obs-vj.dll`.
    Windows will ask for administrator permission.
 4. Start OBS. **Tools > Projection Mapping Editor** should now be there.
 
@@ -27,12 +39,12 @@ uninstall, delete it.
 
 ### macOS
 
-1. Download `obs-projection-mapping-<version>-macos-arm64.zip` from the
+1. Download `obs-vj-<version>-macos-arm64.zip` from the
    latest release and close OBS.
 2. Unzip it into `~/Library/Application Support/obs-studio/plugins/`, so you
-   end up with `.../plugins/obs-projection-mapping.plugin`.
+   end up with `.../plugins/obs-vj.plugin`.
 3. The build is not notarized, so clear the download quarantine flag:
-   `xattr -dr com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/obs-projection-mapping.plugin`
+   `xattr -dr com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/obs-vj.plugin`
 4. Start OBS. **Tools > Projection Mapping Editor** should now be there.
 
 Update or uninstall by replacing or deleting the `.plugin` folder.
@@ -45,7 +57,21 @@ Silicon is built and supported; the build scripts accept Intel
 (`--arch x86_64`), but it is untested and not released.
 
 If the plugin doesn't appear, check **Help > Log Files > View Current Log**
-for a line starting with `[projection-mapping]`.
+for a line starting with `[obs-vj]`.
+
+### Upgrading from obs-projection-mapping
+
+1. Close OBS and delete the old plugin: the folder
+   `C:\ProgramData\obs-studio\plugins\obs-projection-mapping` on Windows,
+   `obs-projection-mapping.plugin` in
+   `~/Library/Application Support/obs-studio/plugins/` on macOS. If both are
+   installed only one loads, and the log names the one to remove.
+2. Install this one as above and start OBS.
+
+Scene collections, docks and hotkeys carry over as they are. The settings kept
+per computer (MIDI, tempo, audio inputs, clip folders, MilkDrop favourites)
+move from `plugin_config/obs-projection-mapping` to `plugin_config/obs-vj` on
+the first start.
 
 ## Model
 
@@ -277,7 +303,7 @@ by name, so renaming or swapping sources never breaks a mapping.
   mode toggle / momentary / trigger, invert, pick up), import from
   obs-midi-mg, and a live monitor of every message and what it did.
 
-Settings are per machine (`plugin_config/obs-projection-mapping/midi.json`),
+Settings are per machine (`plugin_config/obs-vj/midi.json`),
 since the controller belongs to the computer, and mappings name mixer
 controls that every collection has. With Windows MIDI Services installed
 (Windows 11) ports are shared, so obs-midi-mg and other apps can keep the
@@ -466,7 +492,7 @@ untick **Show the tempo in OBS's status bar** under **Settings... >
 Display**.
 
 Tempo settings are per machine
-(`plugin_config/obs-projection-mapping/tempo.json`).
+(`plugin_config/obs-vj/tempo.json`).
 
 ### Beat Modulate filter
 
@@ -597,7 +623,7 @@ Audio is not played: VJ clips are usually silent.
 The VJ Library's **Clips** group browses folders of video files: right-click
 **Clips** (or **+ > Clip folder...**) to add one. Each folder lists its
 clips, with its subfolders nested below, as thumbnails (the downbeat frame,
-cached in `plugin_config/obs-projection-mapping/clip-thumbnails`) with
+cached in `plugin_config/obs-vj/clip-thumbnails`) with
 their tempo (BPM x multiplier) from the sidecar. The folders are kept per
 computer, in `clip-library.json`, and rescanned when they change.
 

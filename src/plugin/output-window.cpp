@@ -86,7 +86,7 @@ void OutputWindow::placeOnScreen()
 	MONITORINFO info = {};
 	info.cbSize = sizeof(info);
 	if (!native || !GetMonitorInfoW(native->handle(), &info)) {
-		blog(LOG_WARNING, "[projection-mapping] could not query monitor for %s",
+		blog(LOG_WARNING, "[obs-vj] could not query monitor for %s",
 		     qUtf8Printable(screen_->name()));
 		return;
 	}
@@ -99,7 +99,7 @@ void OutputWindow::placeOnScreen()
 
 	RECT actual = {};
 	GetWindowRect(hwnd, &actual);
-	blog(LOG_INFO, "[projection-mapping] output window on %s: monitor (%ld,%ld %ldx%ld), window (%ld,%ld %ldx%ld)",
+	blog(LOG_INFO, "[obs-vj] output window on %s: monitor (%ld,%ld %ldx%ld), window (%ld,%ld %ldx%ld)",
 	     qUtf8Printable(screen_->name()), r.left, r.top, r.right - r.left, r.bottom - r.top, actual.left,
 	     actual.top, actual.right - actual.left, actual.bottom - actual.top);
 #elif defined(__APPLE__)
@@ -119,7 +119,7 @@ void OutputWindow::pinNative()
 		// Called again when the window is shown, so this is only a failure
 		// if the window is already visible.
 		if (isVisible()) {
-			blog(LOG_WARNING, "[projection-mapping] could not place the output window on %s",
+			blog(LOG_WARNING, "[obs-vj] could not place the output window on %s",
 			     qUtf8Printable(screen_->name()));
 		}
 		return;
@@ -127,7 +127,7 @@ void OutputWindow::pinNative()
 	pinned_ = true;
 
 	const QRect g = screen_->geometry();
-	blog(LOG_INFO, "[projection-mapping] output window on %s: screen (%d,%d %dx%d), window (%d,%d %dx%d)",
+	blog(LOG_INFO, "[obs-vj] output window on %s: screen (%d,%d %dx%d), window (%d,%d %dx%d)",
 	     qUtf8Printable(screen_->name()), g.x(), g.y(), g.width(), g.height(), geometry().x(), geometry().y(),
 	     width(), height());
 }

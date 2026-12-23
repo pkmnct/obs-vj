@@ -70,11 +70,11 @@ void ProDjInput::start(obs_data_t *settings)
 	virtualPlayer_ = config.virtualPlayer;
 
 	if (listener_.start(config)) {
-		blog(LOG_INFO, "[projection-mapping] Pro DJ Link: listening on %s%s",
+		blog(LOG_INFO, "[obs-vj] Pro DJ Link: listening on %s%s",
 		     config.interfaceIp ? prodj::formatIp(config.interfaceIp).c_str() : "any interface",
 		     config.virtualPlayer ? ", as virtual player 7" : "");
 	} else {
-		blog(LOG_WARNING, "[projection-mapping] Pro DJ Link: %s", listener_.state().error.c_str());
+		blog(LOG_WARNING, "[obs-vj] Pro DJ Link: %s", listener_.state().error.c_str());
 	}
 }
 

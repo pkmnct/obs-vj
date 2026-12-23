@@ -92,4 +92,4 @@ positive offset before the set, or between tracks, not in the middle of a drop. 
   yellow, and raise **Sensitivity** in the tempo's Audio settings.
 - **Effects twitch on everything**: raise the filter's **Gate**, or use a narrower **Band**.
 
-Settings for each input are kept per computer, in `plugin_config/obs-projection-mapping/audio-inputs.json`.
+Settings for each input are kept per computer, in `plugin_config/obs-vj/audio-inputs.json`.

@@ -32,7 +32,7 @@ namespace pm::viz {
 namespace {
 
 constexpr const char *kId = "pm_milkdrop_source";
-constexpr const char *kLog = "[projection-mapping] milkdrop:";
+constexpr const char *kLog = "[obs-vj] milkdrop:";
 constexpr uint64_t kSecondNs = 1'000'000'000ull;
 // A render thread silent this long (while it should be rendering) is stuck.
 constexpr uint64_t kHangNs = 5 * kSecondNs;

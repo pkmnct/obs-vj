@@ -28,7 +28,7 @@ namespace hp = helper;
 
 namespace {
 
-constexpr const char *kLog = "[projection-mapping] milkdrop:";
+constexpr const char *kLog = "[obs-vj] milkdrop:";
 
 std::mutex dumpMutex;
 std::string dumpFolder;

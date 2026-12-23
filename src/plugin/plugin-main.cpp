@@ -1,3 +1,5 @@
+#include "core/config-migration.hpp"
+#include "plugin/module-paths.hpp"
 #include "plugin/audio/audio-feed.hpp"
 #include "plugin/control-dock.hpp"
 #include "plugin/dock-layouts.hpp"
@@ -38,16 +40,17 @@ OBS_DECLARE_MODULE()
 
 MODULE_EXPORT const char *obs_module_name(void)
 {
-	return "Projection Mapping";
+	return "OBS VJ";
 }
 
 MODULE_EXPORT const char *obs_module_description(void)
 {
-	return "Maps regions of the OBS canvas onto displays and projectors";
+	return "VJ mixer, clips, beat and audio sync, MilkDrop visuals and projection mapping";
 }
 
 namespace {
 
+// In saved scene collections, like the dock and hotkey ids below: never renamed.
 constexpr const char *kSaveKey = "projection-mapping";
 constexpr const char *kMixerSaveKey = "vj-mixer";
 constexpr int kSnapshotHotkeys = 8;
@@ -286,6 +289,27 @@ void onFrontendEvent(enum obs_frontend_event event, void *)
 	}
 }
 
+// The settings folder from when the plugin was called obs-projection-mapping.
+void takeOverOldConfig()
+{
+	const QString path = pm::moduleConfigPath("");
+	if (path.isEmpty()) {
+		return;
+	}
+	std::string error;
+	switch (pm::migrateConfigFolder(std::filesystem::path(path.toStdU16String()), "obs-projection-mapping", error)) {
+	case pm::ConfigMigration::Moved:
+		blog(LOG_INFO, "[obs-vj] took over the settings of obs-projection-mapping, the plugin's old name");
+		break;
+	case pm::ConfigMigration::Failed:
+		blog(LOG_WARNING, "[obs-vj] could not take over the settings in plugin_config/obs-projection-mapping: %s",
+		     error.c_str());
+		break;
+	case pm::ConfigMigration::Nothing:
+		break;
+	}
+}
+
 } // namespace
 
 bool obs_module_load(void)
@@ -293,9 +317,11 @@ bool obs_module_load(void)
 	// Two installed copies (say one in obs-plugins and an older one in
 	// a system-wide folder) would each open an output window per display. The Qt
 	// application is shared, so the second copy can tell and stand down.
+	// The name is the plugin's old one, so that a copy installed under it
+	// counts too.
 	constexpr const char *kLoadedProperty = "obs-projection-mapping.loaded";
 	if (qApp && qApp->property(kLoadedProperty).toBool()) {
-		blog(LOG_ERROR, "[projection-mapping] another copy of this plugin is already loaded; not loading this "
+		blog(LOG_ERROR, "[obs-vj] another copy of this plugin is already loaded; not loading this "
 				"one (%s). Remove one of the copies.",
 		     obs_get_module_binary_path(obs_current_module()));
 		return false;
@@ -303,6 +329,8 @@ bool obs_module_load(void)
 	if (qApp) {
 		qApp->setProperty(kLoadedProperty, true);
 	}
+
+	takeOverOldConfig(); // before anything reads its settings
 
 	if (!pm::render::init()) {
 		return false;
@@ -329,7 +357,7 @@ bool obs_module_load(void)
 	QWidget *libraryPanel = mixerDock->libraryPanel();
 	QWidget *masterPanel = mixerDock->masterPanel();
 	if (!obs_frontend_add_dock_by_id("vj-mixer", "VJ Mixer", mixerDock)) {
-		blog(LOG_ERROR, "[projection-mapping] could not add the VJ Mixer dock");
+		blog(LOG_ERROR, "[obs-vj] could not add the VJ Mixer dock");
 		delete libraryPanel;
 		delete masterPanel;
 		delete mixerDock;
@@ -337,7 +365,7 @@ bool obs_module_load(void)
 		for (auto [id, title, panel] : {std::tuple{"vj-library", "VJ Library", libraryPanel},
 						std::tuple{"vj-master", "VJ Master", masterPanel}}) {
 			if (!obs_frontend_add_dock_by_id(id, title, panel)) {
-				blog(LOG_ERROR, "[projection-mapping] could not add the %s dock", title);
+				blog(LOG_ERROR, "[obs-vj] could not add the %s dock", title);
 				delete panel;
 			}
 		}
@@ -349,14 +377,14 @@ bool obs_module_load(void)
 
 	auto *tempoDock = new pm::tempo::TempoDock(mainWindow);
 	if (!obs_frontend_add_dock_by_id("pm-tempo", "Tempo", tempoDock)) {
-		blog(LOG_ERROR, "[projection-mapping] could not add the Tempo dock");
+		blog(LOG_ERROR, "[obs-vj] could not add the Tempo dock");
 		delete tempoDock;
 	}
 	pm::tempo::addTempoStatusBar(mainWindow);
 
 	QWidget *presetDock = pm::viz::createPresetBrowserDock(mainWindow);
 	if (!obs_frontend_add_dock_by_id("pm-milkdrop-presets", "MilkDrop Presets", presetDock)) {
-		blog(LOG_ERROR, "[projection-mapping] could not add the MilkDrop Presets dock");
+		blog(LOG_ERROR, "[obs-vj] could not add the MilkDrop Presets dock");
 		delete presetDock;
 	}
 
@@ -382,7 +410,7 @@ bool obs_module_load(void)
 	obs_frontend_add_save_callback(onSave, nullptr);
 	obs_frontend_add_event_callback(onFrontendEvent, nullptr);
 
-	blog(LOG_INFO, "[projection-mapping] loaded (version %s)", PM_VERSION);
+	blog(LOG_INFO, "[obs-vj] loaded (version %s)", PM_VERSION);
 	return true;
 }
 

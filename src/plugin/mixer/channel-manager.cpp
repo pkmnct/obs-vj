@@ -361,7 +361,7 @@ void followShaderPath(int ch, obs_source_t *f, const std::string &path, bool dis
 	}
 	obs_source_update(f, changes);
 	if (moved) {
-		blog(LOG_INFO, "[projection-mapping] mixer: CH %d %s now uses %s", ch, obs_source_get_name(f),
+		blog(LOG_INFO, "[obs-vj] mixer: CH %d %s now uses %s", ch, obs_source_get_name(f),
 		     path.c_str());
 	}
 }

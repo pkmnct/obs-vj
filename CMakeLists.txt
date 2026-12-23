@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(obs-projection-mapping VERSION 0.1.0 LANGUAGES CXX)
+project(obs-vj VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -111,6 +111,7 @@ endif()
 # dependency.
 add_library(projection-core STATIC src/core/geometry.cpp src/core/layout.cpp src/core/mixer.cpp src/core/midi.cpp src/core/tempo.cpp)
 target_sources(projection-core PRIVATE src/core/midi-clock.cpp)
+target_sources(projection-core PRIVATE src/core/config-migration.cpp src/core/config-migration.hpp)
 target_sources(projection-core PRIVATE src/core/clip.cpp src/core/clip-analysis.cpp)
 target_sources(projection-core PRIVATE src/core/hap.cpp src/core/hap.hpp)
 target_include_directories(projection-core SYSTEM PRIVATE "${stb_dxt_SOURCE_DIR}")
@@ -144,6 +145,9 @@ if(BUILD_TESTING)
   add_executable(core-tests tests/core-tests.cpp)
   target_link_libraries(core-tests PRIVATE projection-core)
   add_test(NAME core-tests COMMAND core-tests)
+  add_executable(config-migration-tests tests/config-migration-tests.cpp)
+  target_link_libraries(config-migration-tests PRIVATE projection-core)
+  add_test(NAME config-migration-tests COMMAND config-migration-tests)
   add_executable(mixer-tests tests/mixer-tests.cpp)
   target_link_libraries(mixer-tests PRIVATE projection-core)
   add_test(NAME mixer-tests COMMAND mixer-tests)
@@ -309,9 +313,9 @@ target_link_libraries(clip-media PUBLIC pm-ffmpeg projection-core OBS::libobs)
 add_executable(hap-convert tools/hap-convert.cpp)
 target_link_libraries(hap-convert PRIVATE clip-media)
 
-add_library(obs-projection-mapping MODULE)
+add_library(obs-vj MODULE)
 target_sources(
-  obs-projection-mapping
+  obs-vj
   PRIVATE
     src/plugin/plugin-main.cpp
     src/plugin/canvas-snapshot.cpp
@@ -371,56 +375,56 @@ target_sources(
     src/plugin/clip/clip-source.cpp
     src/plugin/clip/clip-source.hpp
 )
-set_target_properties(obs-projection-mapping PROPERTIES AUTOMOC ON PREFIX "")
-target_compile_definitions(obs-projection-mapping PRIVATE PM_VERSION="${PROJECT_VERSION}")
+set_target_properties(obs-vj PROPERTIES AUTOMOC ON PREFIX "")
+target_compile_definitions(obs-vj PRIVATE PM_VERSION="${PROJECT_VERSION}")
 if(WIN32)
-  target_sources(obs-projection-mapping PRIVATE src/plugin/monitors-windows.cpp)
-  target_compile_definitions(obs-projection-mapping PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_sources(obs-vj PRIVATE src/plugin/monitors-windows.cpp)
+  target_compile_definitions(obs-vj PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 elseif(APPLE)
   target_sources(
-    obs-projection-mapping PRIVATE src/plugin/monitors-macos.cpp src/plugin/output-window-macos.mm
+    obs-vj PRIVATE src/plugin/monitors-macos.cpp src/plugin/output-window-macos.mm
                                    src/plugin/audio/mic-permission-macos.mm
   )
   target_link_libraries(
-    obs-projection-mapping PRIVATE "-framework Cocoa" "-framework ApplicationServices" "-framework CoreFoundation"
+    obs-vj PRIVATE "-framework Cocoa" "-framework ApplicationServices" "-framework CoreFoundation"
                                    "-framework AVFoundation"
   )
   # OBS loads macOS plugins as bundles, either from
   # ~/Library/Application Support/obs-studio/plugins/<name>.plugin or from
   # inside OBS.app. The data folder lives in Contents/Resources.
   set_target_properties(
-    obs-projection-mapping
+    obs-vj
     PROPERTIES
       BUNDLE ON
       BUNDLE_EXTENSION plugin
-      MACOSX_BUNDLE_GUI_IDENTIFIER "com.pkmnct.obs-projection-mapping"
-      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.pkmnct.obs-projection-mapping"
-      MACOSX_BUNDLE_BUNDLE_NAME "obs-projection-mapping"
+      MACOSX_BUNDLE_GUI_IDENTIFIER "com.pkmnct.obs-vj"
+      XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.pkmnct.obs-vj"
+      MACOSX_BUNDLE_BUNDLE_NAME "obs-vj"
       MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
       MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
   )
   file(GLOB_RECURSE _pm_data_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/data" "${CMAKE_CURRENT_SOURCE_DIR}/data/*")
   foreach(_file IN LISTS _pm_data_files)
     get_filename_component(_dir "${_file}" DIRECTORY)
-    target_sources(obs-projection-mapping PRIVATE "data/${_file}")
+    target_sources(obs-vj PRIVATE "data/${_file}")
     set_source_files_properties("data/${_file}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${_dir}")
   endforeach()
   # An installed plugin resolves libobs, Qt and the frontend API from the
   # OBS.app that loads it, whether it sits in OBS.app/Contents/PlugIns or in
   # ~/Library/Application Support/obs-studio/plugins.
   set_property(
-    TARGET obs-projection-mapping
+    TARGET obs-vj
     APPEND
     PROPERTY INSTALL_RPATH "@loader_path/../../../../Frameworks" "/Applications/OBS.app/Contents/Frameworks"
   )
-  set_property(TARGET obs-projection-mapping PROPERTY BUILD_WITH_INSTALL_RPATH OFF)
+  set_property(TARGET obs-vj PROPERTY BUILD_WITH_INSTALL_RPATH OFF)
   # Apple Silicon refuses unsigned code; ad-hoc sign so a local build loads.
   # Release zips are ad-hoc signed only, not Developer ID signed or notarized
   # (the README covers clearing the download quarantine flag).
   add_custom_command(
-    TARGET obs-projection-mapping
+    TARGET obs-vj
     POST_BUILD
-    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:obs-projection-mapping>"
+    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:obs-vj>"
     VERBATIM
   )
 endif()
@@ -440,12 +444,12 @@ add_library(
 target_link_libraries(projection-store PUBLIC projection-core OBS::libobs)
 
 target_link_libraries(
-  obs-projection-mapping
+  obs-vj
   PRIVATE projection-core projection-store midi-input OBS::libobs OBS::obs-frontend-api Qt6::Widgets
 )
-target_link_libraries(obs-projection-mapping PRIVATE link-session)
-target_link_libraries(obs-projection-mapping PRIVATE prodj-listener)
-target_link_libraries(obs-projection-mapping PRIVATE clip-media)
+target_link_libraries(obs-vj PRIVATE link-session)
+target_link_libraries(obs-vj PRIVATE prodj-listener)
+target_link_libraries(obs-vj PRIVATE clip-media)
 
 # The MilkDrop source: libprojectM on an OpenGL context of our own. On
 # Windows projectM runs in a helper process, pm-milkdrop-helper.exe, next to
@@ -453,7 +457,7 @@ target_link_libraries(obs-projection-mapping PRIVATE clip-media)
 # OBS's process.
 include(cmake/projectm.cmake)
 target_sources(
-  obs-projection-mapping
+  obs-vj
   PRIVATE
     src/plugin/visualizer/milkdrop-source.cpp
     src/plugin/visualizer/milkdrop-source.hpp
@@ -466,8 +470,8 @@ target_sources(
     src/plugin/visualizer/projectm-renderer.hpp
 )
 if(WIN32)
-  target_sources(obs-projection-mapping PRIVATE src/plugin/visualizer/helper-protocol.hpp)
-  target_link_libraries(obs-projection-mapping PRIVATE wtsapi32)
+  target_sources(obs-vj PRIVATE src/plugin/visualizer/helper-protocol.hpp)
+  target_link_libraries(obs-vj PRIVATE wtsapi32)
   add_executable(
     pm-milkdrop-helper
     src/plugin/visualizer/milkdrop-helper.cpp
@@ -481,18 +485,18 @@ if(WIN32)
   target_compile_definitions(pm-milkdrop-helper PRIVATE PM_VIZ_HELPER NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(pm-milkdrop-helper PRIVATE projection-core pm-projectm)
   # Built next to the plugin, where it looks for it.
-  set_target_properties(pm-milkdrop-helper PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:obs-projection-mapping>")
-  add_dependencies(obs-projection-mapping pm-milkdrop-helper)
+  set_target_properties(pm-milkdrop-helper PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:obs-vj>")
+  add_dependencies(obs-vj pm-milkdrop-helper)
 else()
   target_sources(
-    obs-projection-mapping
+    obs-vj
     PRIVATE
       src/plugin/visualizer/projectm-engine.cpp
       src/plugin/visualizer/gl-context.hpp
       src/plugin/visualizer/gl-context-macos.cpp
       src/plugin/visualizer/viz-platform.hpp
   )
-  target_link_libraries(obs-projection-mapping PRIVATE pm-projectm)
+  target_link_libraries(obs-vj PRIVATE pm-projectm)
 endif()
 
 if(BUILD_TESTING)
@@ -539,22 +543,22 @@ if(APPLE)
   # The bundle carries its own data. Release layout: the install prefix is
   # the folder OBS scans, ~/Library/Application Support/obs-studio/plugins;
   # the default prefix is a development OBS's Contents/PlugIns.
-  install(TARGETS obs-projection-mapping BUNDLE DESTINATION . LIBRARY DESTINATION .)
+  install(TARGETS obs-vj BUNDLE DESTINATION . LIBRARY DESTINATION .)
   # Installing rewrites the rpath, which invalidates the build's signature.
-  install(CODE "execute_process(COMMAND codesign --force --sign - \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/obs-projection-mapping.plugin\")")
+  install(CODE "execute_process(COMMAND codesign --force --sign - \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/obs-vj.plugin\")")
 elseif(PM_PACKAGE_LAYOUT)
   # Release layout: the install prefix is the plugin folder OBS loads from
-  # %ProgramData%/obs-studio/plugins/obs-projection-mapping.
-  install(TARGETS obs-projection-mapping LIBRARY DESTINATION bin/64bit RUNTIME DESTINATION bin/64bit)
+  # %ProgramData%/obs-studio/plugins/obs-vj.
+  install(TARGETS obs-vj LIBRARY DESTINATION bin/64bit RUNTIME DESTINATION bin/64bit)
   install(TARGETS pm-milkdrop-helper RUNTIME DESTINATION bin/64bit)
   install(DIRECTORY data/ DESTINATION data)
 else()
   # Installs with the same layout as an OBS install or build rundir, so
   #   cmake --install <build> --prefix <obs rundir>
   # drops the plugin straight into a development OBS.
-  install(TARGETS obs-projection-mapping LIBRARY DESTINATION obs-plugins/64bit RUNTIME DESTINATION obs-plugins/64bit)
-  install(FILES $<TARGET_PDB_FILE:obs-projection-mapping> DESTINATION obs-plugins/64bit OPTIONAL)
+  install(TARGETS obs-vj LIBRARY DESTINATION obs-plugins/64bit RUNTIME DESTINATION obs-plugins/64bit)
+  install(FILES $<TARGET_PDB_FILE:obs-vj> DESTINATION obs-plugins/64bit OPTIONAL)
   install(TARGETS pm-milkdrop-helper RUNTIME DESTINATION obs-plugins/64bit)
   install(FILES $<TARGET_PDB_FILE:pm-milkdrop-helper> DESTINATION obs-plugins/64bit OPTIONAL)
-  install(DIRECTORY data/ DESTINATION data/obs-plugins/obs-projection-mapping)
+  install(DIRECTORY data/ DESTINATION data/obs-plugins/obs-vj)
 endif()

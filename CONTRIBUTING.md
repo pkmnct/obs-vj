@@ -95,7 +95,7 @@ into its plugin folder from an administrator prompt:
 ```
 cmake --preset windows-x64 -DPM_PACKAGE_LAYOUT=ON
 cmake --build --preset windows-x64
-cmake --install build_x64 --config RelWithDebInfo --prefix C:\ProgramData\obs-studio\plugins\obs-projection-mapping
+cmake --install build_x64 --config RelWithDebInfo --prefix C:\ProgramData\obs-studio\plugins\obs-vj
 ```
 
 ### Against an OBS source build
