@@ -154,7 +154,8 @@ bool decodeThumbnail(const std::string &path, double time, int maxWidth, int max
 		     std::string &error)
 {
 	Decoder decoder;
-	if (!decoder.open(path, error)) {
+	// Decoded pictures, not HAP's compressed textures (those frames hold no AVFrame).
+	if (!decoder.open(path, error, false)) {
 		return false;
 	}
 	const MediaInfo &info = decoder.info();
@@ -176,7 +177,7 @@ bool decodeThumbnail(const std::string &path, double time, int maxWidth, int max
 		return false;
 	}
 	const AVFrame *f = frame->frame;
-	if (f->width <= 0 || f->height <= 0) {
+	if (!f || f->width <= 0 || f->height <= 0) {
 		error = "empty frame";
 		return false;
 	}

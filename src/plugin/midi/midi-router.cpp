@@ -5,6 +5,8 @@
 #include "plugin/tempo/tempo-service.hpp"
 
 #include <obs-module.h>
+#include <callback/calldata.h>
+#include <callback/proc.h>
 #include <util/platform.h>
 
 #include <QDir>
@@ -380,6 +382,22 @@ void MidiRouter::apply(const Resolved &r, const Message &message, QString *what)
 		return;
 	}
 
+	if (r.target.param == Param::MilkdropPreset) {
+		std::string uuid, path;
+		OBSSourceAutoRelease source;
+		if (splitMilkdropRef(r.target.name, uuid, path)) {
+			source = obs_get_source_by_uuid(uuid.c_str());
+		}
+		if (!source) {
+			note(name + " (MilkDrop source not found)");
+			return;
+		}
+	}
+	if (r.target.param == Param::LoadSource && !mixer_->sourceRefAvailable(r.target.name)) {
+		note(name + " (source or file not found)");
+		return;
+	}
+
 	const Action action = actionFor(r, message);
 	const auto [lo, hi] = range(r);
 	switch (action.type) {
@@ -567,6 +585,31 @@ void MidiRouter::trigger(const Target &t)
 	case Param::SelectLane:
 		emit laneSelected(ch);
 		break;
+	case Param::LoadSource: {
+		// Goes through load(): on the Tempo dock's launch quantize, with a
+		// Clip source pre-rolled, like a performer's drag.
+		const std::string uuid = mixer_->resolveSourceRef(t.name, true);
+		if (!uuid.empty()) {
+			mixer_->load(ch, uuid);
+		}
+		break;
+	}
+	case Param::MilkdropPreset: {
+		// The MilkDrop source's load_preset procedure, as the preset
+		// browser calls it: plays that preset next (cued if hidden).
+		std::string uuid, path;
+		if (splitMilkdropRef(t.name, uuid, path)) {
+			OBSSourceAutoRelease source = obs_get_source_by_uuid(uuid.c_str());
+			if (source) {
+				calldata_t cd;
+				calldata_init(&cd);
+				calldata_set_string(&cd, "path", path.c_str());
+				proc_handler_call(obs_source_get_proc_handler(source), "load_preset", &cd);
+				calldata_free(&cd);
+			}
+		}
+		break;
+	}
 	case Param::RecallSnapshot:
 		mixer_->recallSnapshot(t.index - 1);
 		break;

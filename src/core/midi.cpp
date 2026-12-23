@@ -106,7 +106,7 @@ struct ParamEntry {
 	ParamInfo info;
 };
 
-const std::array<ParamEntry, 34> kParams = {{
+const std::array<ParamEntry, 36> kParams = {{
 	{Param::Opacity, {"opacity", "opacity", ParamKind::Continuous, 0, 1, false, true}},
 	{Param::Hue, {"hue", "hue", ParamKind::Continuous, -180, 180, false, true}},
 	{Param::Mute, {"mute", "mute", ParamKind::Switch, 0, 1, false, true}},
@@ -129,12 +129,14 @@ const std::array<ParamEntry, 34> kParams = {{
 	{Param::MediaNext, {"media_next", "next media", ParamKind::Trigger, 0, 1, false, true}},
 	{Param::MediaPrevious, {"media_previous", "previous media", ParamKind::Trigger, 0, 1, false, true}},
 	{Param::SelectLane, {"select_lane", "select lane", ParamKind::Trigger, 0, 1, false, true}},
+	{Param::LoadSource, {"load_source", "load source", ParamKind::Trigger, 0, 1, false, true}},
 	{Param::MasterLevel, {"master_level", "Master level", ParamKind::Continuous, 0, 1, false, false}},
 	{Param::Blackout, {"blackout", "Blackout", ParamKind::Switch, 0, 1, false, false}},
 	{Param::MasterFilterEnabled,
 	 {"master_filter_enabled", "Master filter on/off", ParamKind::Switch, 0, 1, false, false}},
 	{Param::MasterFilterValue,
 	 {"master_filter_value", "Master filter value", ParamKind::Continuous, 0, 1, false, false}},
+	{Param::MilkdropPreset, {"milkdrop_preset", "Play MilkDrop preset", ParamKind::Trigger, 0, 1, false, false}},
 	{Param::RecallSnapshot, {"recall_snapshot", "Recall snapshot", ParamKind::Trigger, 0, 1, false, false}},
 	{Param::NextSnapshot, {"next_snapshot", "Next snapshot", ParamKind::Trigger, 0, 1, false, false}},
 	{Param::PreviousSnapshot,
@@ -190,9 +192,35 @@ std::vector<Param> allParams()
 	return params;
 }
 
+std::string milkdropRef(const std::string &sourceUuid, const std::string &presetPath)
+{
+	return sourceUuid + "|" + presetPath;
+}
+
+bool splitMilkdropRef(const std::string &ref, std::string &sourceUuid, std::string &presetPath)
+{
+	// A uuid has no '|'; a path may, so split at the first.
+	const size_t bar = ref.find('|');
+	if (bar == std::string::npos || bar == 0 || bar + 1 >= ref.size()) {
+		return false;
+	}
+	sourceUuid = ref.substr(0, bar);
+	presetPath = ref.substr(bar + 1);
+	return true;
+}
+
 std::string describe(const Target &t)
 {
 	const ParamInfo &info = paramInfo(t.param);
+	if (t.param == Param::LoadSource) {
+		// A clip file is named; a source uuid is resolved by the UI.
+		std::string what = "source";
+		if (t.name.rfind("file:", 0) == 0) {
+			const size_t slash = t.name.find_last_of("/\\");
+			what = t.name.substr(slash == std::string::npos ? 5 : slash + 1);
+		}
+		return "Load " + what + " into " + (t.channel > 0 ? "CH " + std::to_string(t.channel) : std::string("strip"));
+	}
 	if (info.perChannel) {
 		return (t.channel > 0 ? "CH " + std::to_string(t.channel) : std::string("Strip")) + " " + info.label;
 	}
@@ -201,6 +229,18 @@ std::string describe(const Target &t)
 		return "Master: " + t.name + " on/off";
 	case Param::MasterFilterValue:
 		return "Master: " + t.name;
+	case Param::MilkdropPreset: {
+		std::string uuid, path;
+		if (!splitMilkdropRef(t.name, uuid, path)) {
+			return info.label;
+		}
+		const size_t slash = path.find_last_of("/\\");
+		std::string file = slash == std::string::npos ? path : path.substr(slash + 1);
+		if (file.size() > 5 && file.compare(file.size() - 5, 5, ".milk") == 0) {
+			file.resize(file.size() - 5);
+		}
+		return "MilkDrop: " + file;
+	}
 	case Param::RecallSnapshot:
 		return "Snapshot " + std::to_string(t.index);
 	default:

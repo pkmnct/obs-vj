@@ -68,6 +68,10 @@ public:
 	void loadIntoSelected(const std::string &uuid);
 	// Loads a clip file, making its Clip source if the library has none.
 	void loadClip(int channel, const QString &path);
+	// Opens the filters of the clip's Clip source (made first if the clip
+	// has none). Filters on that source apply whenever the clip plays, in
+	// any lane, since loading a clip always reuses the same source.
+	void openClipFilters(const QString &path);
 	// Lets the lane's preview pick its key colour (or stops it).
 	void pickKeyColor(int channel, bool picking);
 
@@ -92,6 +96,9 @@ public:
 	};
 	void attachMidi(QWidget *widget, std::vector<MidiHookTarget> targets, bool menu = true);
 	void addMidiActions(QMenu *menu, const std::vector<MidiHookTarget> &targets);
+	// A "MIDI pad" submenu: learn (or forget) a pad that loads `sourceRef`
+	// (a source uuid, or "file:<path>") into each lane.
+	void addLoadMidiActions(QMenu *menu, const std::string &sourceRef);
 	MidiRouter *midi() const { return midi_; }
 
 signals:

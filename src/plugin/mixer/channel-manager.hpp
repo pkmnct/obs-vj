@@ -198,6 +198,14 @@ public:
 	// A Clip source for `path`, named after the file and added to the
 	// library (its properties are not opened). Null if it cannot be made.
 	OBSSource createClipSource(const QString &path);
+	// A saved reference to a source, as a MIDI "load source" binding keeps
+	// it: a source uuid, or "file:<path>" for a clip file. Returns the
+	// source's uuid, or empty. `create` makes the file's Clip source if the
+	// library has none.
+	std::string resolveSourceRef(const std::string &ref, bool create);
+	// Whether the reference can be resolved (a source that exists, or a file
+	// that does).
+	bool sourceRefAvailable(const std::string &ref) const;
 	// The file a Clip source plays; empty for other sources.
 	static QString clipFile(obs_source_t *source);
 
@@ -299,6 +307,12 @@ private:
 	OBSSourceAutoRelease compositorFilter() const;
 	std::string blendOf(int channel) const; // fixed-function or shader mode key
 	obs_sceneitem_t *mixItem(int channel) const;    // not referenced
+	// A channel faded out completely (its own fader or the master) is hidden, so
+	// its sources stop rendering; fading up shows it again. `userVisible` -1 keeps
+	// the channel's own visible/mute state, 0 or 1 sets it.
+	void applyFade(int channel, int userVisible = -1);
+	void applyFadeAll();
+	double masterOpacity() const;
 	obs_sceneitem_t *loadedItem(int channel) const; // not referenced
 	OBSSourceAutoRelease loadedSource(int channel) const;
 	void updateFilter(obs_source_t *filter, const char *key, double value, bool integer = false);

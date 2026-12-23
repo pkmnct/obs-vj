@@ -33,6 +33,7 @@ namespace pm {
 struct ClipFile {
 	QString path;      // absolute
 	QString name;      // the file name without its extension
+	QString label;     // the user's label (empty = none); shown and sorted instead of `name`
 	QString root;      // the clip folder it was found in
 	QString subfolder; // relative to root, '/'-separated; empty in root itself
 	bool analysed = false; // its sidecar has a tempo (0 = none found)
@@ -43,6 +44,7 @@ struct ClipFile {
 	qint64 modified = 0; // ms since the epoch
 
 	double effectiveBpm() const { return bpm * multiplier; }
+	const QString &displayName() const { return label.isEmpty() ? name : label; }
 	bool operator==(const ClipFile &) const = default;
 };
 
@@ -61,9 +63,15 @@ public:
 	void removeFolder(const QString &folder);
 	void rescan();
 
-	// Sorted by folder, subfolder and name.
+	// Sorted by folder, subfolder and display name (label, else file name).
 	const std::vector<ClipFile> &files() const { return files_; }
 	const ClipFile *file(const QString &path) const;
+
+	// Re-labels a clip without touching its file: the label is shown on its
+	// tile and sorts it within its folder, so "01 Intro", "02 Drop" put clips
+	// in a custom order. An empty label restores the file name. Labels are
+	// per machine, kept by path.
+	void setLabel(const QString &path, const QString &label);
 
 	// Library sections the user collapsed, by key.
 	bool collapsed(const QString &key) const { return collapsed_.contains(key); }
@@ -102,6 +110,9 @@ private:
 	static void readSidecar(ClipFile &file);
 	void scanWorker();
 	void applyScan(std::vector<ClipFile> files, const QStringList &dirs);
+	// Applies the labels and sorts: folder order, a folder's own clips
+	// before its subfolders', then display name.
+	void labelAndSort(std::vector<ClipFile> &files) const;
 	static double thumbnailTime(const ClipFile &clip);
 	static QString thumbnailName(const QString &path, qint64 size, qint64 modified, double time);
 	// Deletes cached thumbnails no listed clip uses (worker thread).
@@ -116,6 +127,7 @@ private:
 
 	QStringList folders_;
 	QSet<QString> collapsed_;
+	QHash<QString, QString> labels_; // clip path -> label
 	std::vector<ClipFile> files_;
 	QFileSystemWatcher *watcher_;
 	QTimer *rescanTimer_;

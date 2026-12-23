@@ -1,6 +1,8 @@
 #include "plugin/visualizer/preset-browser-dock.hpp"
 
+#include "core/midi.hpp"
 #include "core/visualizer.hpp"
+#include "plugin/midi/midi-router.hpp"
 #include "plugin/module-paths.hpp"
 #include "plugin/visualizer/preset-library.hpp"
 
@@ -773,7 +775,7 @@ private:
 
 class PresetBrowser : public QWidget {
 public:
-	explicit PresetBrowser(QWidget *parent);
+	PresetBrowser(QWidget *parent, MidiRouter *midi);
 	void shutdown()
 	{
 		poll_.stop();
@@ -804,7 +806,9 @@ private:
 	int sourceRow(const QModelIndex &proxyIndex) const;
 	QString pathAt(const QModelIndex &proxyIndex) const;
 	void setFolder(PresetFolder folder);
-	void play(const QString &path);
+	// Plays a preset on a MilkDrop source (the chosen one by default).
+	void play(const QString &path, const QString &sourceUuid = {});
+	void addSourceMenus(QMenu *menu, const QString &path);
 	void unblock(const QString &path);
 	void toggleFavourite(const QString &path);
 	QStringList selectedPaths() const;
@@ -846,11 +850,12 @@ private:
 	bool scanning_ = false;
 	bool sourceShowing_ = true;
 	bool stopped_ = false;
+	QPointer<MidiRouter> midi_;
 };
 
 QPointer<PresetBrowser> browser;
 
-PresetBrowser::PresetBrowser(QWidget *parent) : QWidget(parent), settings_(loadSettings())
+PresetBrowser::PresetBrowser(QWidget *parent, MidiRouter *midi) : QWidget(parent), settings_(loadSettings()), midi_(midi)
 {
 	setObjectName("pmMilkdropPresetBrowser");
 	model_ = new PresetModel(this);
@@ -937,6 +942,19 @@ PresetBrowser::PresetBrowser(QWidget *parent) : QWidget(parent), settings_(loadS
 	auto *bottom = new QHBoxLayout();
 	status_ = new ElidedLabel(this);
 	status_->setTextInteractionFlags(Qt::NoTextInteraction);
+	if (midi_) {
+		// Learning from this dock's menu: say so here, where the user is looking.
+		connect(midi_, &MidiRouter::learnChanged, this, [this] {
+			if (midi_ && midi_->learning()) {
+				status_->setFullText("Hit a pad or key on your controller" + QString(QChar(0x2026)));
+				status_->setTip(QString());
+			}
+		});
+		connect(midi_, &MidiRouter::learned, this, [this](const QString &description) {
+			status_->setFullText("Mapped: " + description);
+			status_->setTip(QString());
+		});
+	}
 	auto *zoom = new QSlider(Qt::Horizontal, this);
 	zoom->setRange(96, 384);
 	zoom->setValue(settings_.zoom);
@@ -1267,7 +1285,7 @@ bool PresetBrowser::eventFilter(QObject *watched, QEvent *event)
 	return QWidget::eventFilter(watched, event);
 }
 
-void PresetBrowser::play(const QString &path)
+void PresetBrowser::play(const QString &path, const QString &sourceUuid)
 {
 	const int row = model_->rowOf(path);
 	if (row < 0) {
@@ -1285,7 +1303,7 @@ void PresetBrowser::play(const QString &path)
 		PresetLibrary::instance().unblock(toUtf8(path));
 		refreshEverySource();
 	}
-	const QString uuid = sources_->currentData().toString();
+	const QString uuid = sourceUuid.isEmpty() ? sources_->currentData().toString() : sourceUuid;
 	const bool sent = callSource(
 		uuid, "load_preset",
 		[&](calldata_t *cd) { calldata_set_string(cd, "path", path.toUtf8().constData()); },
@@ -1564,6 +1582,41 @@ void PresetBrowser::fillLabelFilterMenu()
 		->setEnabled(!model_->folder().paths.empty() && !settings_.tagged.isEmpty());
 }
 
+// "Play on" and "MIDI pad: play on": a preset assigned to a particular
+// MilkDrop source, whichever one the browser controls.
+void PresetBrowser::addSourceMenus(QMenu *menu, const QString &path)
+{
+	const std::vector<SourceRef> sources = milkdropSources();
+	QMenu *playOn = menu->addMenu("Play on");
+	QMenu *pad = midi_ ? menu->addMenu("MIDI pad: play on") : nullptr;
+	for (const SourceRef &source : sources) {
+		const QString uuid = source.uuid;
+		playOn->addAction(source.name, this, [this, path, uuid] { play(path, uuid); });
+		if (!pad) {
+			continue;
+		}
+		const midi::Target target{midi::Param::MilkdropPreset, 0,
+					  midi::milkdropRef(uuid.toStdString(), path.toStdString()), 0};
+		pad->addAction("Learn pad for " + source.name + QString(QChar(0x2026)), this, [this, target] {
+			if (midi_) {
+				midi_->startLearn(target);
+			}
+		});
+		const QString bound = midi_->bindingLabel(target);
+		if (!bound.isEmpty()) {
+			pad->addAction("Forget " + bound + " (" + source.name + ")", this, [this, target] {
+				if (midi_) {
+					midi_->forget(target);
+				}
+			});
+		}
+	}
+	playOn->setEnabled(!sources.empty());
+	if (pad) {
+		pad->setEnabled(!sources.empty());
+	}
+}
+
 void PresetBrowser::showMenu(const QPoint &pos)
 {
 	// By path, not row: the grid can be rescanned while the menu is open.
@@ -1579,6 +1632,7 @@ void PresetBrowser::showMenu(const QPoint &pos)
 	}
 	QMenu menu(this);
 	menu.addAction("Play", this, [this, path] { play(path); });
+	addSourceMenus(&menu, path);
 	menu.addAction(index.data(FavouriteRole).toBool() ? "Remove from favourites" : "Add to favourites", this,
 		       [this, path] { toggleFavourite(path); });
 	QMenu *labels = menu.addMenu(targets.size() == 1 ? QString("Labels")
@@ -1614,9 +1668,9 @@ void PresetBrowser::showMenu(const QPoint &pos)
 
 } // namespace
 
-QWidget *createPresetBrowserDock(QWidget *parent)
+QWidget *createPresetBrowserDock(QWidget *parent, MidiRouter *midi)
 {
-	auto *dock = new PresetBrowser(parent);
+	auto *dock = new PresetBrowser(parent, midi);
 	browser = dock;
 	return dock;
 }

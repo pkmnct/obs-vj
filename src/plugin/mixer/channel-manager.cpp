@@ -407,10 +407,15 @@ ChannelManager::ChannelManager(QObject *parent)
 		OBSSourceAutoRelease mix = mixSource();
 		OBSSourceAutoRelease master = mix ? obs_source_get_filter_by_name(mix, kMasterFilter) : nullptr;
 		updateFilter(master, "opacity", masterFrom_ + (masterTo_ - masterFrom_) * t);
+		applyFadeAll();
 		if (t >= 1.0) {
 			masterTimer_->stop();
 		}
 	});
+}
+
+namespace {
+bool channelUserVisible(obs_sceneitem_t *item);
 }
 
 ChannelManager::~ChannelManager()
@@ -560,6 +565,7 @@ void ChannelManager::attach()
 		} else {
 			updateFilter(master, "opacity", state_.masterLevel);
 		}
+		applyFadeAll();
 	}
 	attaching_ = false;
 	if (migrated) {
@@ -1265,7 +1271,7 @@ ChannelControls ChannelManager::controls(int ch) const
 
 	if (obs_sceneitem_t *item = mixItem(ch)) {
 		c.inMix = true;
-		c.visible = obs_sceneitem_visible(item);
+		c.visible = channelUserVisible(item);
 		c.blend = blendOf(ch);
 	}
 	return c;
@@ -1530,17 +1536,61 @@ std::map<int, std::string> ChannelManager::pendingLoads() const
 	return loads;
 }
 
+namespace {
+constexpr const char *kFadeHidden = "pm_fade_hidden";
+
+// The channel's own visible state: shown, or hidden only because it is faded
+// out (flagged in the item's private settings, which the scene file keeps).
+bool channelUserVisible(obs_sceneitem_t *item)
+{
+	if (obs_sceneitem_visible(item)) {
+		return true;
+	}
+	OBSDataAutoRelease priv = obs_sceneitem_get_private_settings(item);
+	return obs_data_get_bool(priv, kFadeHidden);
+}
+} // namespace
+
+double ChannelManager::masterOpacity() const
+{
+	OBSSourceAutoRelease mix = mixSource();
+	OBSSourceAutoRelease master = mix ? obs_source_get_filter_by_name(mix, kMasterFilter) : nullptr;
+	return settingDouble(master, "opacity", state_.masterLevel);
+}
+
+void ChannelManager::applyFade(int ch, int userVisible)
+{
+	obs_sceneitem_t *item = mixItem(ch);
+	if (!item) {
+		return;
+	}
+	const bool user = userVisible >= 0 ? userVisible != 0 : channelUserVisible(item);
+	OBSSourceAutoRelease f = filter(ch, kOpacityFilter);
+	const bool faded = settingDouble(f, "opacity", 1.0) <= 0.0 || masterOpacity() <= 0.0;
+	OBSDataAutoRelease priv = obs_sceneitem_get_private_settings(item);
+	obs_data_set_bool(priv, kFadeHidden, user && faded);
+	if (obs_sceneitem_visible(item) != (user && !faded)) {
+		obs_sceneitem_set_visible(item, user && !faded);
+	}
+}
+
+void ChannelManager::applyFadeAll()
+{
+	for (int ch = 1; ch <= shownCount(); ++ch) {
+		applyFade(ch);
+	}
+}
+
 void ChannelManager::setOpacity(int ch, double opacity)
 {
 	OBSSourceAutoRelease f = filter(ch, kOpacityFilter);
 	updateFilter(f, "opacity", std::clamp(opacity, 0.0, 1.0));
+	applyFade(ch);
 }
 
 void ChannelManager::setVisible(int ch, bool visible)
 {
-	if (obs_sceneitem_t *item = mixItem(ch)) {
-		obs_sceneitem_set_visible(item, visible);
-	}
+	applyFade(ch, visible ? 1 : 0);
 }
 
 void ChannelManager::setHue(int ch, double hue)
@@ -1962,6 +2012,29 @@ OBSSource ChannelManager::createClipSource(const QString &path)
 	return source.Get();
 }
 
+std::string ChannelManager::resolveSourceRef(const std::string &ref, bool create)
+{
+	if (ref.rfind("file:", 0) == 0) {
+		const QString path = QString::fromStdString(ref.substr(5));
+		OBSSource source = clipSourceFor(path);
+		if (!source && create && QFileInfo::exists(path)) {
+			source = createClipSource(path);
+		}
+		return source ? obs_source_get_uuid(source) : std::string();
+	}
+	OBSSourceAutoRelease source = ref.empty() ? nullptr : obs_get_source_by_uuid(ref.c_str());
+	return source ? ref : std::string();
+}
+
+bool ChannelManager::sourceRefAvailable(const std::string &ref) const
+{
+	if (ref.rfind("file:", 0) == 0) {
+		return QFileInfo::exists(QString::fromStdString(ref.substr(5)));
+	}
+	OBSSourceAutoRelease source = ref.empty() ? nullptr : obs_get_source_by_uuid(ref.c_str());
+	return source != nullptr;
+}
+
 ChannelManager::LibraryRemoval ChannelManager::checkRemoval(const std::string &uuid) const
 {
 	LibraryRemoval removal;
@@ -2146,6 +2219,7 @@ void ChannelManager::setMasterLevel(double level)
 	OBSSourceAutoRelease mix = mixSource();
 	OBSSourceAutoRelease master = mix ? obs_source_get_filter_by_name(mix, kMasterFilter) : nullptr;
 	updateFilter(master, "opacity", state_.masterLevel);
+	applyFadeAll();
 	edited();
 	emit masterChanged();
 }
@@ -2171,6 +2245,7 @@ void ChannelManager::animateMaster(double target, int ms)
 	if (ms <= 0) {
 		masterTimer_->stop();
 		updateFilter(master, "opacity", target);
+		applyFadeAll();
 	} else {
 		masterTimer_->start();
 	}
@@ -2223,7 +2298,7 @@ ChannelSnapshot ChannelManager::captureChannel(int ch) const
 	s.sourceUuid = state_.channels[(size_t)ch - 1].sourceUuid;
 	if (obs_sceneitem_t *item = mixItem(ch)) {
 		s.blendMode = blendOf(ch);
-		s.visible = obs_sceneitem_visible(item);
+		s.visible = channelUserVisible(item);
 	}
 	OBSSourceAutoRelease color = filter(ch, kColorFilter);
 	OBSSourceAutoRelease grid = filter(ch, kGridFilter);

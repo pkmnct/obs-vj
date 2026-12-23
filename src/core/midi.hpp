@@ -90,12 +90,14 @@ enum class Param {
 	MediaNext,
 	MediaPrevious,
 	SelectLane,
+	LoadSource, // Target::name: a source uuid, or "file:<path>" for a clip file
 	// Master
 	MasterLevel,
 	Blackout,
 	MasterFilterEnabled,
 	MasterFilterValue, // normalized 0..1 across the filter parameter's range
 	// Show
+	MilkdropPreset, // Target::name: milkdropRef(source uuid, preset path)
 	RecallSnapshot,
 	NextSnapshot,
 	PreviousSnapshot,
@@ -130,11 +132,15 @@ std::vector<Param> allParams();
 struct Target {
 	Param param = Param::Opacity;
 	int channel = 0;   // per-channel params: 1-based; 0 in strip roles (from the link)
-	std::string name{}; // master filter params: the filter's name
+	std::string name{}; // master filter params: the filter's name; LoadSource: the source reference
 	int index = 0;     // RecallSnapshot: 1-based snapshot number
 
 	bool operator==(const Target &) const = default;
 };
+
+// A MilkdropPreset target's name: "<MilkDrop source uuid>|<preset path>".
+std::string milkdropRef(const std::string &sourceUuid, const std::string &presetPath);
+bool splitMilkdropRef(const std::string &ref, std::string &sourceUuid, std::string &presetPath);
 
 // "CH 3 opacity", "Blackout", "Master: Scroll Vertical value", "Snapshot 2".
 std::string describe(const Target &target);
