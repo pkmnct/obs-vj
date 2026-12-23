@@ -57,7 +57,7 @@ void AudioInput::start(obs_data_t *settings)
 	detector_.reset((double)feed_->sampleRate());
 	listener_ = feed_->addBlockListener(
 		[this](const float *mono, size_t count, uint32_t rate, uint64_t ns) { onBlock(mono, count, rate, ns); });
-	blog(LOG_INFO, "[projection-mapping] tempo: listening for beats in '%s'", feed_->displayName().c_str());
+	blog(LOG_INFO, "[obs-vj] tempo: listening for beats in '%s'", feed_->displayName().c_str());
 }
 
 void AudioInput::stop()

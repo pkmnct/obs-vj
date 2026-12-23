@@ -17,7 +17,7 @@ constexpr int kContextCoreProfileBit = 0x0001;
 constexpr int kContextForwardCompatibleBit = 0x0002;
 using CreateContextAttribs = HGLRC(WINAPI *)(HDC, HGLRC, const int *);
 
-constexpr wchar_t kWindowClass[] = L"obs-projection-mapping-gl";
+constexpr wchar_t kWindowClass[] = L"obs-vj-gl";
 
 class WglContext : public GlContext {
 public:

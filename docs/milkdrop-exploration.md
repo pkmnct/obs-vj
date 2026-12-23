@@ -77,7 +77,7 @@ Found on this machine under `%LOCALAPPDATA%\opendrop-native\cache` (macOS: `~/Li
 - the noise (bit-identical);
 - the verdicts.
 
-All are tested in `tests/visualizer-tests.cpp`, including a key taken from the real cache. The plugin reads OpenDrop's files first and writes its own renders to `plugin_config/obs-projection-mapping/milkdrop-cache/<folder key>/` in the same format.
+All are tested in `tests/visualizer-tests.cpp`, including a key taken from the real cache. The plugin reads OpenDrop's files first and writes its own renders to `plugin_config/obs-vj/milkdrop-cache/<folder key>/` in the same format.
 - Verified in OBS: "1167 of 10269 presets have a thumbnail (1167 from OpenDrop VJ's cache)".
 - Our render of "LuxXx - disconuggets bleeding color" matches OpenDrop's cached thumbnail for it.
 
@@ -171,7 +171,7 @@ The source's properties have "Unblock presets that crashed or failed (N)".
   - It never crashed again: not alone, not after its predecessor in a soft cut (both builds), not replaying the session's exact 19-preset sequence in real time with the same audio, and not under AddressSanitizer (that sequence, then 100 alternations: no bad memory access in projectM's code).
   - 155 loads of it inside OBS ran without a crash.
   - Remaining explanations: a fault in the AMD driver, something random (presets use `rand()`), or an OBS-only condition. The guard didn't record where the crash happened, so this can't be settled from that crash.
-- **Evidence capture added:** a caught crash now logs the faulting module and offset (`atio6axx.dll+…` would point at the AMD driver, `obs-projection-mapping.dll+…` at projectM) and, for an access violation, the address read or written. It also writes a minidump to `plugin_config/obs-projection-mapping/milkdrop-crashes/`, which opens in WinDbg with a full symbolic stack (checked with a deliberate crash). The next real crash will say where it happened.
+- **Evidence capture added:** a caught crash now logs the faulting module and offset (`atio6axx.dll+…` would point at the AMD driver, `obs-vj.dll+…` at projectM) and, for an access violation, the address read or written. It also writes a minidump to `plugin_config/obs-vj/milkdrop-crashes/`, which opens in WinDbg with a full symbolic stack (checked with a deliberate crash). The next real crash will say where it happened.
 - **Known projectM bugs:**
   - projectM#1053 (open, affects 4.1.8) is an out-of-bounds write in the shader tokenizer, triggered by an identifier over 255 characters. That is the kind of bug that corrupts memory silently. None of the 10,269 presets here have one; the source now refuses such presets before projectM sees them (`knownProjectMBug`, tested).
   - projectM#1028 (out-of-bounds read in custom waves) is fixed in 4.1.8.

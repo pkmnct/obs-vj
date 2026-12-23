@@ -96,13 +96,13 @@ void MidiClockInput::syncPort()
 			state.clear();
 		} else if (!s.error.empty()) {
 			state = s.error;
-			blog(LOG_WARNING, "[projection-mapping] tempo: could not open MIDI clock port \"%s\": %s",
+			blog(LOG_WARNING, "[obs-vj] tempo: could not open MIDI clock port \"%s\": %s",
 			     port.c_str(), s.error.c_str());
 		}
 	}
 	std::lock_guard lock(mutex_);
 	if (state.empty() && !portState_.empty()) {
-		blog(LOG_INFO, "[projection-mapping] tempo: MIDI clock from \"%s\"", port.c_str());
+		blog(LOG_INFO, "[obs-vj] tempo: MIDI clock from \"%s\"", port.c_str());
 	}
 	if (!state.empty()) {
 		clock_.reset();

@@ -185,7 +185,7 @@ bool init()
 {
 	const QByteArray path = moduleDataPath("effects/projection.effect").toUtf8();
 	if (path.isEmpty()) {
-		blog(LOG_ERROR, "[projection-mapping] effects/projection.effect not found");
+		blog(LOG_ERROR, "[obs-vj] effects/projection.effect not found");
 		return false;
 	}
 
@@ -204,13 +204,13 @@ bool init()
 	obs_leave_graphics();
 
 	if (!vertexBuffer) {
-		blog(LOG_ERROR, "[projection-mapping] failed to create vertex buffer");
+		blog(LOG_ERROR, "[obs-vj] failed to create vertex buffer");
 		shutdown();
 		bfree(errors);
 		return false;
 	}
 	if (!mappingEffect) {
-		blog(LOG_ERROR, "[projection-mapping] failed to compile projection.effect: %s", errors ? errors : "");
+		blog(LOG_ERROR, "[obs-vj] failed to compile projection.effect: %s", errors ? errors : "");
 		bfree(errors);
 		shutdown(); // releases the vertex buffer created above
 		return false;

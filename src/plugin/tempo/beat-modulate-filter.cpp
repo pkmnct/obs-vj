@@ -166,7 +166,7 @@ void *create(obs_data_t *settings, obs_source_t *source)
 		char *errors = nullptr;
 		f->effect = gs_effect_create_from_file(path.constData(), &errors);
 		if (!f->effect) {
-			blog(LOG_ERROR, "[projection-mapping] beat modulate effect failed: %s", errors ? errors : "?");
+			blog(LOG_ERROR, "[obs-vj] beat modulate effect failed: %s", errors ? errors : "?");
 		} else {
 			f->opacityParam = gs_effect_get_param_by_name(f->effect, "opacity");
 			f->brightnessParam = gs_effect_get_param_by_name(f->effect, "brightness");

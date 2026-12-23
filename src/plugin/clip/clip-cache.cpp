@@ -149,7 +149,7 @@ private:
 
 void FrameCache::Worker::fail(const std::string &error)
 {
-	blog(LOG_WARNING, "[projection-mapping] clip: %s: %s", config_.path.c_str(), error.c_str());
+	blog(LOG_WARNING, "[obs-vj] clip: %s: %s", config_.path.c_str(), error.c_str());
 	std::lock_guard lock(mutex_);
 	status_.phase = Phase::Failed;
 	status_.error = error;
@@ -244,7 +244,7 @@ void FrameCache::Worker::evict()
 	}
 	if (status_.whole) {
 		// The estimate was short (frames vary in size): fall back.
-		blog(LOG_INFO, "[projection-mapping] clip: %s needs more than its %zu MB estimate; streaming instead",
+		blog(LOG_INFO, "[obs-vj] clip: %s needs more than its %zu MB estimate; streaming instead",
 		     config_.path.c_str(), reserved_ >> 20);
 		status_.whole = false;
 		gReserved -= reserved_;
@@ -317,7 +317,7 @@ void FrameCache::Worker::run()
 		insert(first);
 	}
 	blog(LOG_INFO,
-	     "[projection-mapping] clip: %s: %s %s %dx%d %.3f fps, %.3f s, loop %.3f-%.3f s (%zu frames, "
+	     "[obs-vj] clip: %s: %s %s %dx%d %.3f fps, %.3f s, loop %.3f-%.3f s (%zu frames, "
 	     "%zu MB %s): %s",
 	     config_.path.c_str(), info.codec.c_str(), info.pixelFormat.c_str(), info.width, info.height,
 	     info.frameRate, info.duration, start, end, loopFrames, needed >> 20,

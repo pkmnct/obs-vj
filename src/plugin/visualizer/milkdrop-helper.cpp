@@ -100,7 +100,7 @@ int runLive(const hp::Config &config)
 								       hp::frameMemorySize(config.width, config.height)))
 			       : nullptr;
 	if (!memory) {
-		blog(LOG_ERROR, "[projection-mapping] milkdrop: the helper can't open the frame memory (error %lu)",
+		blog(LOG_ERROR, "[obs-vj] milkdrop: the helper can't open the frame memory (error %lu)",
 		     GetLastError());
 		return 1;
 	}
@@ -279,7 +279,7 @@ int main(int argc, char **argv)
 		}
 	}
 	if (in == INVALID_HANDLE_VALUE || out == INVALID_HANDLE_VALUE) {
-		std::fprintf(stderr, "%s is started by the obs-projection-mapping plugin\n", hp::kExeName);
+		std::fprintf(stderr, "%s is started by the obs-vj plugin\n", hp::kExeName);
 		return 2;
 	}
 	// No error dialogs: a crash the guard misses just ends the process,

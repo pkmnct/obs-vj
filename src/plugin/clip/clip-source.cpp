@@ -136,7 +136,7 @@ void applySidecarDefaults(obs_data_t *settings, const std::string &path)
 	const std::string sidecar = sidecarFor(path);
 	obs_data_t *data = sidecar.empty() ? nullptr : obs_data_create_from_json_file(sidecar.c_str());
 	if (!sidecar.empty() && !data) {
-		blog(LOG_WARNING, "[projection-mapping] clip: could not read %s", sidecar.c_str());
+		blog(LOG_WARNING, "[obs-vj] clip: could not read %s", sidecar.c_str());
 	}
 	auto value = [data](const char *key, double fallback) {
 		if (!data) {
@@ -357,7 +357,7 @@ gs_effect_t *hapEffect()
 		char *error = nullptr;
 		gHapEffect = gs_effect_create(kHapEffect, "pm-clip-hap.effect", &error);
 		if (!gHapEffect) {
-			blog(LOG_ERROR, "[projection-mapping] clip: HAP shader failed: %s", error ? error : "?");
+			blog(LOG_ERROR, "[obs-vj] clip: HAP shader failed: %s", error ? error : "?");
 		}
 		bfree(error);
 	}
@@ -494,7 +494,7 @@ void videoRender(void *data, gs_effect_t *)
 	if (clip->hapFrame) {
 		if (!drawTexture(clip) && !clip->gpuFailed.exchange(true)) {
 			blog(LOG_WARNING,
-			     "[projection-mapping] clip '%s': could not show HAP on the GPU; decoding it on the CPU instead",
+			     "[obs-vj] clip '%s': could not show HAP on the GPU; decoding it on the CPU instead",
 			     name(clip).c_str());
 		}
 	} else if (clip->pictures) {
@@ -658,7 +658,7 @@ void launch(Clip *clip, const tempo::Snapshot &now, Quantize quantize, int beats
 	const double interval = quantizeBeats(quantize, beats, now.quantum);
 	const double at = interval > 0.0 ? tempo::nextBoundary(now.beat, interval) : now.beat;
 	clip->playhead.launch(now.beat, at);
-	blog(LOG_DEBUG, "[projection-mapping] clip '%s': launch at beat %.3f (now %.3f, %s)", name(clip).c_str(), at,
+	blog(LOG_DEBUG, "[obs-vj] clip '%s': launch at beat %.3f (now %.3f, %s)", name(clip).c_str(), at,
 	     now.beat, quantizeLabel(quantize));
 	obs_source_media_started(clip->source);
 }
@@ -757,7 +757,7 @@ void videoTick(void *data, float seconds)
 		// With obs64 --verbose: which frame each beat shows.
 		const double fps = status.info.frameRate;
 		blog(LOG_DEBUG,
-		     "[projection-mapping] clip '%s': beat %.3f (%.1f BPM, launch %.3f) -> %s %.4f s, frame %lld; "
+		     "[obs-vj] clip '%s': beat %.3f (%.1f BPM, launch %.3f) -> %s %.4f s, frame %lld; "
 		     "showing %.4f s (%ux%u)",
 		     name(clip).c_str(), snap.beat, snap.bpm, clip->playhead.launchBeat(),
 		     modeKey(clip->playhead.mode()), time, (long long)frameAt(time, fps),
@@ -877,7 +877,7 @@ void applyAnalysis(void *param)
 			obs_data_set_default_string(settings, kAnalysisStatus, analysisText(done->analysis).c_str());
 			obs_source_update(source, changes);
 			obs_data_release(changes);
-			blog(LOG_INFO, "[projection-mapping] clip '%s': analysed %zu frames at %.2f/s: %s",
+			blog(LOG_INFO, "[obs-vj] clip '%s': analysed %zu frames at %.2f/s: %s",
 			     obs_source_get_name(source), done->analysis.frames, done->analysis.sampleRate,
 			     analysisText(done->analysis).c_str());
 		} else {
@@ -1059,7 +1059,7 @@ void startConversion(Clip *clip, const std::string &path, bool folder, bool subf
 							   std::to_string(r.outputBytes >> 20) + " MB)";
 				newFile = r.output;
 				wroteSidecar = !r.sidecar.empty() || !sidecarFor(r.output).empty();
-				blog(LOG_INFO, "[projection-mapping] clip '%s': converted %s to %s (%zu frames)",
+				blog(LOG_INFO, "[obs-vj] clip '%s': converted %s to %s (%zu frames)",
 				     name(clip).c_str(), path.c_str(), r.output.c_str(), r.frames);
 			} else {
 				text = r.cancelled ? "Cancelled." : "Failed: " + r.error;

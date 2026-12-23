@@ -121,14 +121,14 @@ jobs:
 
       - name: Package
         run: |
-          $name = 'obs-projection-mapping-${{ steps.version.outputs.version }}-windows-x64'
-          cmake --install build_x64 --config RelWithDebInfo --prefix release/obs-projection-mapping
-          Compress-Archive -Path release/obs-projection-mapping -DestinationPath "release/$name.zip"
-          Compress-Archive -Path build_x64/RelWithDebInfo/obs-projection-mapping.pdb -DestinationPath "release/$name-pdb.zip"
+          $name = 'obs-vj-${{ steps.version.outputs.version }}-windows-x64'
+          cmake --install build_x64 --config RelWithDebInfo --prefix release/obs-vj
+          Compress-Archive -Path release/obs-vj -DestinationPath "release/$name.zip"
+          Compress-Archive -Path build_x64/RelWithDebInfo/obs-vj.pdb -DestinationPath "release/$name-pdb.zip"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: obs-projection-mapping-${{ steps.version.outputs.version }}-windows-x64
+          name: obs-vj-${{ steps.version.outputs.version }}-windows-x64
           path: release/*.zip
           if-no-files-found: error
 
@@ -175,9 +175,9 @@ jobs:
           else
             version="$project-dev.${GITHUB_SHA:0:7}"
           fi
-          name="obs-projection-mapping-$version-macos-arm64"
+          name="obs-vj-$version-macos-arm64"
           cmake --install build_macos --config RelWithDebInfo --prefix release/stage
-          ditto -c -k --keepParent release/stage/obs-projection-mapping.plugin "release/$name.zip"
+          ditto -c -k --keepParent release/stage/obs-vj.plugin "release/$name.zip"
           echo "name=$name" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7

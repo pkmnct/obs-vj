@@ -27,7 +27,7 @@ constexpr uint32_t kMaxBacklogSeconds = 2;
 // Two seconds of raw audio at 96 kHz: room for the largest hold-back and
 // a slow reader.
 constexpr size_t kRawFrames = 192000;
-constexpr const char *kLineInName = "Line in (Projection Mapping)";
+constexpr const char *kLineInName = "Line in (OBS VJ)";
 constexpr const char *kDeviceIdKey = "device_id";
 
 std::mutex &registryMutex()
@@ -155,7 +155,7 @@ void saveConfig(const std::string &key, const InputConfig &config)
 		os_mkdirs(path.substr(0, slash).c_str());
 	}
 	if (!obs_data_save_json_pretty_safe(data, path.c_str(), "tmp", "bak")) {
-		blog(LOG_WARNING, "[projection-mapping] audio inputs: could not save %s", path.c_str());
+		blog(LOG_WARNING, "[obs-vj] audio inputs: could not save %s", path.c_str());
 	}
 	obs_data_release(data);
 }
@@ -283,7 +283,7 @@ bool Feed::attach()
 			applyLineInChannels();
 			if (!channelsKnown_ && channelsTries_ == 3) {
 				blog(LOG_WARNING,
-				     "[projection-mapping] audio: could not read the channels of '%s'; its inputs "
+				     "[obs-vj] audio: could not read the channels of '%s'; its inputs "
 				     "1/2 are used until it opens",
 				     key_.c_str());
 			}
@@ -317,7 +317,7 @@ bool Feed::attach()
 		std::lock_guard lock(sourceMutex_);
 		weak_ = obs_source_get_weak_source(source);
 	}
-	blog(LOG_INFO, "[projection-mapping] audio: listening to '%s'", obs_source_get_name(source));
+	blog(LOG_INFO, "[obs-vj] audio: listening to '%s'", obs_source_get_name(source));
 	obs_source_release(source);
 	return true;
 }
@@ -351,7 +351,7 @@ bool Feed::createLineIn()
 	obs_source_t *source = obs_source_create_private(kind, kLineInName, settings);
 	obs_data_release(settings);
 	if (!source) {
-		blog(LOG_WARNING, "[projection-mapping] audio: could not create a '%s' for line in", kind);
+		blog(LOG_WARNING, "[obs-vj] audio: could not create a '%s' for line in", kind);
 		return false;
 	}
 	// Belt and braces: no output track, should it ever be put where OBS
@@ -366,7 +366,7 @@ bool Feed::createLineIn()
 		deviceName_ = name.empty() ? parsed_.id : name;
 	}
 	applyLineInChannels();
-	blog(LOG_INFO, "[projection-mapping] audio: line in from '%s'", name.empty() ? parsed_.id.c_str() : name.c_str());
+	blog(LOG_INFO, "[obs-vj] audio: line in from '%s'", name.empty() ? parsed_.id.c_str() : name.c_str());
 	return true;
 }
 
@@ -513,7 +513,7 @@ void Feed::onAudio(const audio_data *audio)
 	lastAudioNs_ = now;
 	if (!heard_.exchange(true)) {
 		// Tells "the device delivers" from "the music is quiet".
-		blog(LOG_INFO, "[projection-mapping] audio: first audio from '%s' (%zu channels, %u Hz)",
+		blog(LOG_INFO, "[obs-vj] audio: first audio from '%s' (%zu channels, %u Hz)",
 		     key_.empty() ? "master mix" : key_.c_str(), channels, rate);
 	}
 

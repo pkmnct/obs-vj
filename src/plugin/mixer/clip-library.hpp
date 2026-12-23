@@ -6,7 +6,7 @@
 // under "Clips" and loads them into channels as Clip sources.
 //
 // Folders and the library's collapsed sections are per machine, like the
-// MIDI and tempo settings (plugin_config/obs-projection-mapping/
+// MIDI and tempo settings (plugin_config/obs-vj/
 // clip-library.json): the media lives on the computer. Thumbnails are
 // cached in clip-thumbnails/ next to it.
 

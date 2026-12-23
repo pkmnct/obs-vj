@@ -8,7 +8,7 @@
 // source's load_preset procedure (milkdrop-source.cpp). Blocked presets and
 // presets with a crash strike are marked, and can be unblocked from the
 // context menu. Favourites are kept in
-// plugin_config/obs-projection-mapping/milkdrop-favourites.json.
+// plugin_config/obs-vj/milkdrop-favourites.json.
 
 class QWidget;
 

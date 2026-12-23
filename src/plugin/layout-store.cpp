@@ -97,7 +97,7 @@ Layout layoutFromData(obs_data_t *data)
 	const long long version = obs_data_get_int(data, "version");
 	if (version > kFormatVersion) {
 		blog(LOG_WARNING,
-		     "[projection-mapping] layout was saved by a newer version (format %lld, this build reads %d); "
+		     "[obs-vj] layout was saved by a newer version (format %lld, this build reads %d); "
 		     "unknown settings will be dropped on save",
 		     version, kFormatVersion);
 	}

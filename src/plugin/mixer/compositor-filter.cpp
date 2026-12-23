@@ -117,7 +117,7 @@ void *create(obs_data_t *settings, obs_source_t *source)
 		char *errors = nullptr;
 		c->effect = gs_effect_create_from_file(path.constData(), &errors);
 		if (!c->effect) {
-			blog(LOG_ERROR, "[projection-mapping] blend effect failed: %s", errors ? errors : "?");
+			blog(LOG_ERROR, "[obs-vj] blend effect failed: %s", errors ? errors : "?");
 		} else {
 			c->backdropParam = gs_effect_get_param_by_name(c->effect, "backdrop");
 			c->layerParam = gs_effect_get_param_by_name(c->effect, "layer");
@@ -254,7 +254,7 @@ void warnOnce(Compositor *c, int cause, const char *why)
 {
 	if (!(c->warned & cause)) {
 		c->warned |= cause;
-		blog(LOG_WARNING, "[projection-mapping] VJ Compositor: shader blend modes show as Normal while %s", why);
+		blog(LOG_WARNING, "[obs-vj] VJ Compositor: shader blend modes show as Normal while %s", why);
 	}
 }
 

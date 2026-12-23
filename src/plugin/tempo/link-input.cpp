@@ -56,14 +56,14 @@ void LinkInput::start(obs_data_t *settings)
 	rejoins_ = 0;
 	hadPeers_ = false;
 	session_->start(obs_data_get_bool(settings, kStartStopSync));
-	blog(LOG_INFO, "[projection-mapping] tempo: joined the Ableton Link session");
+	blog(LOG_INFO, "[obs-vj] tempo: joined the Ableton Link session");
 }
 
 void LinkInput::stop()
 {
 	if (session_->running()) {
 		session_->stop();
-		blog(LOG_INFO, "[projection-mapping] tempo: left the Ableton Link session");
+		blog(LOG_INFO, "[obs-vj] tempo: left the Ableton Link session");
 	}
 	enabled_ = false;
 	peers_ = 0;
@@ -93,7 +93,7 @@ void LinkInput::onPoll(const LinkState &state)
 	if (state.rejoins != rejoins_) {
 		rejoins_ = state.rejoins;
 		if (hadPeers_) {
-			blog(LOG_INFO, "[projection-mapping] tempo: alone in the Ableton Link session for %d s, "
+			blog(LOG_INFO, "[obs-vj] tempo: alone in the Ableton Link session for %d s, "
 				       "rejoined it",
 			     LinkSession::kRejoinAfterSeconds);
 		}

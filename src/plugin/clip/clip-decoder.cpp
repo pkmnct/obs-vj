@@ -319,7 +319,7 @@ bool Decoder::open(const std::string &path, std::string &error, bool allowCompre
 			av_packet_unref(packet_);
 		}
 		if (!good) {
-			blog(LOG_INFO, "[projection-mapping] clip: %s: HAP frames not playable from the GPU; decoding on the CPU",
+			blog(LOG_INFO, "[obs-vj] clip: %s: HAP frames not playable from the GPU; decoding on the CPU",
 			     path.c_str());
 			return open(path, error, false);
 		}
@@ -387,7 +387,7 @@ FramePtr Decoder::nextTexture(double skipBefore)
 		av_packet_unref(packet_);
 		if (!ok) {
 			// A broken frame: skip it.
-			blog(LOG_DEBUG, "[projection-mapping] clip: bad HAP frame at %.3f s (%s)", time,
+			blog(LOG_DEBUG, "[obs-vj] clip: bad HAP frame at %.3f s (%s)", time,
 			     error.empty() ? "format changed" : error.c_str());
 			continue;
 		}
@@ -428,7 +428,7 @@ FramePtr Decoder::next(double skipBefore)
 			return nullptr;
 		}
 		if (ret != AVERROR(EAGAIN) || draining_) {
-			blog(LOG_WARNING, "[projection-mapping] clip: decoding failed (%s)", errorText(ret).c_str());
+			blog(LOG_WARNING, "[obs-vj] clip: decoding failed (%s)", errorText(ret).c_str());
 			eof_ = true;
 			return nullptr;
 		}
@@ -456,7 +456,7 @@ FramePtr Decoder::next(double skipBefore)
 		av_packet_unref(packet_);
 		if (ret < 0 && ret != AVERROR(EAGAIN)) {
 			// A broken packet: skip it.
-			blog(LOG_DEBUG, "[projection-mapping] clip: bad packet (%s)", errorText(ret).c_str());
+			blog(LOG_DEBUG, "[obs-vj] clip: bad packet (%s)", errorText(ret).c_str());
 		}
 	}
 }

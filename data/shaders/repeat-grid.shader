@@ -1,7 +1,7 @@
 // Repeat Grid: tiles the source gridWidth x gridHeight times.
 // An obs-shaderfilter shader (load it with "Load shader text from file").
 // The VJ Mixer's Grid effect uses it and sets gridWidth and gridHeight.
-// Part of obs-projection-mapping, GPL-3.0.
+// Part of obs-vj, GPL-3.0.
 
 uniform int gridWidth<
     string label = "Grid Width (tiles)";

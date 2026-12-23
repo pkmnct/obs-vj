@@ -92,7 +92,7 @@ std::vector<MonitorInfo> enumerateMonitors()
 			// No match (mirrored displays, or the list changed under us).
 			// This id is not stable across reboots, so say so.
 			blog(LOG_WARNING,
-			     "[projection-mapping] could not match %s to a CoreGraphics display; its id may not "
+			     "[obs-vj] could not match %s to a CoreGraphics display; its id may not "
 			     "survive a restart",
 			     qUtf8Printable(screen->name()));
 			m.devicePath = "qt:" + screen->name().toStdString() + "/" + screen->serialNumber().toStdString();

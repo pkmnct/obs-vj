@@ -4,7 +4,7 @@
 // must not be loaded again, and where their thumbnails and previews are.
 // Shared by every MilkDrop source and the preview renderer. Any thread.
 //
-// Bad presets (plugin_config/obs-projection-mapping/milkdrop-presets.json):
+// Bad presets (plugin_config/obs-vj/milkdrop-presets.json):
 //   blocked   presets that projectM rejected, or that crashed or hung it
 //             kStrikes times, with why. Never picked again; the list can
 //             be cleared from a source's properties.
@@ -21,7 +21,7 @@
 // OpenDrop VJ: its library scan (preset-scan.json) and its thumbnail and
 // preview cache are read where it keeps them, for presets under the same
 // folder it scanned, so its renders are reused instead of recomputed.
-// Our own renders go to plugin_config/obs-projection-mapping/milkdrop-cache
+// Our own renders go to plugin_config/obs-vj/milkdrop-cache
 // in the same format.
 
 #include "core/visualizer.hpp"
