@@ -328,4 +328,17 @@ LibraryGroup classifyLibrarySource(std::string_view typeId, SourceIcon icon, boo
 	return LibraryGroup::Other;
 }
 
+std::array<DistortStrength, 4> distortStrengths(double amount)
+{
+	const double t = std::clamp(amount, 0.0, 100.0) / 100.0;
+	const auto scale = [t](double none, double full) { return none + (full - none) * t; };
+	// Full is the stock shader's default.
+	return {{
+		{"offsetIntensity", scale(0.0, 0.02)},
+		{"noiseQuality", scale(kMinNoiseQuality, 250.0)},
+		{"noiseIntensity", scale(0.0, 0.88)},
+		{"colorOffsetIntensity", scale(0.0, 1.3)},
+	}};
+}
+
 } // namespace pm

@@ -1,5 +1,6 @@
 #include "plugin/mixer/mixer-dock.hpp"
 #include "core/blend.hpp"
+#include "core/clip.hpp"
 #include "plugin/flow-layout.hpp"
 #include "plugin/mixer/channel-manager.hpp"
 #include "plugin/mixer/clip-library.hpp"
@@ -2284,22 +2285,22 @@ void MixerDock::refreshClipTiles()
 		// source's defaults come from the sidecar too, but obs_source_update
 		// applies them on the next video tick, so right after an analysis
 		// they are still the old ones, and the library already has the new.
-		double bpm = file->bpm, multiplier = file->multiplier;
-		bool known = file->analysed;
+		std::optional<double> setBpm, setMultiplier;
 		if (!tile->sourceUuid().empty()) {
 			OBSSourceAutoRelease source = obs_get_source_by_uuid(tile->sourceUuid().c_str());
 			if (source) {
 				OBSDataAutoRelease settings = obs_source_get_settings(source);
 				if (obs_data_has_user_value(settings, "bpm")) {
-					bpm = obs_data_get_double(settings, "bpm");
+					setBpm = obs_data_get_double(settings, "bpm");
 				}
 				if (obs_data_has_user_value(settings, "bpm_multiplier")) {
-					multiplier = obs_data_get_double(settings, "bpm_multiplier");
+					setMultiplier = obs_data_get_double(settings, "bpm_multiplier");
 				}
-				known = known || bpm > 0.0;
 			}
 		}
-		const double effective = bpm * multiplier;
+		const clip::ShownTempo shown = clip::shownTempo({file->bpm, file->multiplier}, setBpm, setMultiplier);
+		const double bpm = shown.bpm, multiplier = shown.multiplier, effective = shown.effective();
+		const bool known = file->analysed || bpm > 0.0;
 		if (clips_->queuedForAnalysis(file->path)) {
 			tile->setTempo(clips_->analysisCurrent() == file->path ? "analysing..." : "queued", kPendingColor,
 				       "Waiting for analysis");

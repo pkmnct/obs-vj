@@ -296,20 +296,6 @@ double settingDouble(obs_source_t *source, const char *key, double fallback)
 
 constexpr const char *kDistortAmount = "pm_distort_amount";
 
-struct VhsStrength {
-	const char *key;
-	double none; // the value at amount 0
-	double full; // the stock shader's default, at amount 100
-};
-// noiseQuality is a line count the shader divides by (its slider starts at
-// 1), so it starts at 1 and not 0: at 0 the whole channel went black.
-constexpr VhsStrength kVhsStrengths[] = {
-	{"offsetIntensity", 0.0, 0.02},
-	{"noiseQuality", 1.0, 250.0},
-	{"noiseIntensity", 0.0, 0.88},
-	{"colorOffsetIntensity", 0.0, 1.3},
-};
-
 // Whether the shader file declares a `threshold` uniform. Read once per path.
 bool shaderHasThreshold(const std::string &path)
 {
@@ -334,8 +320,8 @@ void setDistortSettings(obs_data_t *settings, double amount, bool threshold)
 		obs_data_set_double(settings, "threshold", amount);
 		return;
 	}
-	for (const VhsStrength &s : kVhsStrengths) {
-		obs_data_set_double(settings, s.key, s.none + (s.full - s.none) * amount / 100.0);
+	for (const DistortStrength &s : distortStrengths(amount)) {
+		obs_data_set_double(settings, s.key, s.value);
 	}
 }
 
@@ -364,7 +350,7 @@ void followShaderPath(int ch, obs_source_t *f, const std::string &path, bool dis
 	OBSDataAutoRelease settings = obs_source_get_settings(f);
 	const bool moved = path != obs_data_get_string(settings, "shader_file_name");
 	const bool threshold = shaderHasThreshold(path);
-	const bool broken = distort && !threshold && obs_data_get_double(settings, "noiseQuality") < 1.0;
+	const bool broken = distort && !threshold && obs_data_get_double(settings, "noiseQuality") < kMinNoiseQuality;
 	if (!moved && !broken) {
 		return;
 	}

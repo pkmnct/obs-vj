@@ -106,6 +106,11 @@ double effectiveBpm(const Settings &settings)
 	return std::isfinite(bpm) && bpm > 0.0 ? bpm : 0.0;
 }
 
+ShownTempo shownTempo(const ShownTempo &library, std::optional<double> sourceBpm, std::optional<double> sourceMultiplier)
+{
+	return {sourceBpm.value_or(library.bpm), sourceMultiplier.value_or(library.multiplier)};
+}
+
 bool loopRange(const Settings &settings, double duration, double &start, double &end)
 {
 	start = std::max(0.0, settings.loopStart);

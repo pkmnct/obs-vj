@@ -230,6 +230,26 @@ static void testLibraryGroups()
 	CHECK(std::string(libraryGroupKey(LibraryGroup::Generative)) == "generative");
 }
 
+// 0d0f744: at amount 0 noiseQuality was 0, which the shader divides by, and
+// the channel went black.
+static void testDistortNeverBlacksOut()
+{
+	for (double amount : {-10.0, 0.0, 0.5, 50.0, 100.0, 200.0}) {
+		bool found = false;
+		for (const DistortStrength &s : distortStrengths(amount)) {
+			if (std::string(s.key) == "noiseQuality") {
+				found = true;
+				CHECK(s.value >= kMinNoiseQuality && s.value <= 250.0);
+			}
+		}
+		CHECK(found);
+	}
+	// None at 0 apart from that, the shader's own defaults at 100.
+	const auto none = distortStrengths(0.0), full = distortStrengths(100.0);
+	CHECK(none[0].value == 0.0 && none[2].value == 0.0 && none[3].value == 0.0);
+	CHECK(full[0].value == 0.02 && full[1].value == 250.0 && full[2].value == 0.88 && full[3].value == 1.3);
+}
+
 int main()
 {
 	testBlendTable();
@@ -242,6 +262,7 @@ int main()
 	testRecallPlanSkipsUnchangedAndMissing();
 	testNamesAndHints();
 	testLibraryGroups();
+	testDistortNeverBlacksOut();
 
 	if (failures) {
 		std::printf("%d check(s) failed\n", failures);

@@ -367,6 +367,21 @@ static void testAnalyze()
 	CHECK(near(a.downbeat, 4.0 / 32.0, 0.02));
 }
 
+// bc43b71: right after an analysis a loaded clip's tile kept "no tempo",
+// taken from its source's stale defaults.
+static void testShownTempo()
+{
+	// Nothing set on the source: the library's fresh tempo.
+	ShownTempo t = shownTempo({114.02, 2.0}, std::nullopt, std::nullopt);
+	CHECK(t.bpm == 114.02 && t.multiplier == 2.0 && t.effective() == 228.04);
+	// Each value set on the source wins on its own, a zero too (plays free).
+	t = shownTempo({114.0, 2.0}, 120.0, std::nullopt);
+	CHECK(t.bpm == 120.0 && t.multiplier == 2.0);
+	t = shownTempo({114.0, 2.0}, std::nullopt, 0.5);
+	CHECK(t.bpm == 114.0 && t.multiplier == 0.5);
+	CHECK(shownTempo({114.0, 1.0}, 0.0, std::nullopt).effective() == 0.0);
+}
+
 int main()
 {
 	testKeys();
@@ -379,6 +394,7 @@ int main()
 	testDownbeat();
 	testLoop();
 	testAnalyze();
+	testShownTempo();
 	if (failures) {
 		std::printf("%d check(s) failed\n", failures);
 		return 1;
