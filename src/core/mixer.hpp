@@ -12,6 +12,7 @@
 // placements are stored relative to the canvas so they survive switching
 // between profiles with different canvas sizes.
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -239,5 +240,18 @@ enum class SourceIcon {
 // The group of a source of type `typeId` (its unversioned id is fine) with
 // the type's icon. Scenes and groups pass isScene.
 LibraryGroup classifyLibrarySource(std::string_view typeId, SourceIcon icon, bool isScene);
+
+// --- Distort ----------------------------------------------------------------
+
+// obs-shaderfilter's stock VHS.shader has no amount of its own, so the mixer's
+// (0-100) scales its strength sliders from none to full.
+struct DistortStrength {
+	const char *key; // the shader's setting
+	double value;
+};
+std::array<DistortStrength, 4> distortStrengths(double amount);
+// The shader divides by noiseQuality, a line count whose slider starts at 1:
+// below that the whole channel is black.
+constexpr double kMinNoiseQuality = 1.0;
 
 } // namespace pm

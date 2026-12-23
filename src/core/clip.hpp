@@ -66,6 +66,18 @@ struct Settings {
 // The clip's tempo with the multiplier applied; 0 if unknown.
 double effectiveBpm(const Settings &settings);
 
+// The tempo a library tile shows: values set on the clip's source win over
+// the library's (the sidecar). Pass only values set there, not the source's
+// defaults: those come from the sidecar too, but a frame late, so right after
+// an analysis they are the old ones.
+struct ShownTempo {
+	double bpm = 0.0;
+	double multiplier = 1.0;
+	double effective() const { return bpm * multiplier; }
+};
+ShownTempo shownTempo(const ShownTempo &library, std::optional<double> sourceBpm,
+		      std::optional<double> sourceMultiplier);
+
 // The tempo core's view of the clip once the media length is known. The
 // downbeat is moved to the loop start when it lies outside the loop.
 tempo::LoopSpec loopSpec(const Settings &settings, double duration);
