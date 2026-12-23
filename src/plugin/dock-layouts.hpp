@@ -22,6 +22,14 @@ bool showSplitDocks(QMainWindow *mainWindow);
 // hidden. Call once OBS has restored its layout.
 void showSplitDocksOnce(QMainWindow *mainWindow);
 
+// The plugin's docks fill in after OBS restores the layout (the mixer builds
+// its lanes once the scene collection loads), which resizes them and the
+// docks around them. saveDockSizes records the sizes of the docked ones (call
+// as OBS exits); restoreDockSizes puts them back, now and again a moment
+// later, once their contents are built (call when OBS finishes loading).
+void saveDockSizes(QMainWindow *mainWindow);
+void restoreDockSizes(QMainWindow *mainWindow);
+
 // Named snapshots of the OBS main window's dock arrangement (which docks
 // are shown, where, and which are floating), so a layout can be switched
 // to and from the everyday one. Presets are global, not per scene
